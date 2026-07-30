@@ -1452,15 +1452,13 @@ const handleDownloadEWayBill = async () => {
               <LabeledSelect label="Invoice Scenario Category" value={selectedCategory} options={["B2B", "B2C", "EXP"]} onChange={handleCategorySelectionChange} />
             </td>
             <td style={tableStyles.td}>
-             <LabeledSelect
-  label="Transaction Type"
-  value={payload.trnTyp || "REG"}
-options={[
-  "REG",
-  "Bill To - Ship To",
-  "Bill From - Dispatch From",
-    "COMBINED"
-]}
+             <LabeledSelect label="Transaction Type "value={payload.trnTyp || "REG"}
+                options={[
+                            "REG",
+                            "Bill To - Ship To",
+                            "Bill From - Dispatch From",
+                            "COMBINED"
+                           ]}
   onChange={(v) => {
   console.log("Selected from dropdown:", v);
 
@@ -1701,10 +1699,7 @@ options={[
     </button>
   </>
 )}
-
-
 </div>
-
       {/* ==================== API RESPONSE DISPLAY ==================== */}
       {response && (
         <div style={{
