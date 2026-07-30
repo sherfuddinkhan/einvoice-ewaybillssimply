@@ -526,7 +526,7 @@ const createBasePayload = (invoiceData = {}, dynamicId, selectedCatg = "B2B", in
   const pid = dynamicId;
   const invoicedate = invoiceCreatedOn;
 
-  
+  console.log("buyerclient",inv?.buyerClients);
 
   console.log("📦 FULL INVOICE:", inv);
   console.log("📦 invoicenumber", inv.invoiceNumber);
@@ -614,14 +614,19 @@ const selectedTrnTyp = inv?.transactionType || "REG";
 
     return `${dd}-${mm}-${yyyy}`;
   };
+const trnType = (selectedTrnTyp || "").trim();
 
+console.log("selectedTrnTyp =", `"${selectedTrnTyp}"`);
   const showShipTo =
-  selectedTrnTyp === "Bill To - Ship To " ||
+  selectedTrnTyp === "Bill To - Ship To" ||
   selectedTrnTyp === "COMBINED";
 
-const showDispatch =
+  const showDispatch =
   selectedTrnTyp === "Bill From - Dispatch From" ||
   selectedTrnTyp === "COMBINED";
+
+console.log("showShipTo =", showShipTo);
+console.log("showDispatch =", showDispatch);
 
   return {
     //id: refid01,
