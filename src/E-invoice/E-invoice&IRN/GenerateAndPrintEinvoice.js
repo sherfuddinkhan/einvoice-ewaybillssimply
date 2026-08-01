@@ -649,7 +649,7 @@ return {
     sem: inv?.companyBranches?.email || null,
 
 
-    // ================= BUYER =================
+    
     // ================= BUYER =================
     bgstin: buyerGstin,
     btrdNm: inv?.buyerClients?.companyName || null,
@@ -689,8 +689,6 @@ return {
           dpin: inv?.companyBranches?.pinCode || null,
         }
       : {}),
-
-
     subSplyTyp: "Supply",
     genIrn: true,
     genewb: "Y",
