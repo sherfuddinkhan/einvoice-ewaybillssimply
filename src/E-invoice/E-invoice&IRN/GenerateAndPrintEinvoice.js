@@ -626,8 +626,8 @@ return {
     dst: "O",
 
     // Transaction Type from invoice binding
-    trnTyp: inv?.trnTyp || null,
-      no: inv?.invoiceNumber,
+    trnTyp: inv?.transactionType || null,
+    no: inv?.invoiceNumber,
     dt: formatDate(invoiceCreatedOn),
     pos: buyerStateCode,
     rchrg: "N",
@@ -664,31 +664,31 @@ return {
     bem: inv?.buyerClients?.email || null,
 
 
-    // ================= SHIP TO =================
-    ...(inv?.trnTyp === "Bill To - Ship To" || inv?.trnTyp === "COMBINED"
-      ? {
-          togstin: inv?.buyerClients?.gstin || buyerGstin,
-          totrdNm: inv?.buyerClients?.companyName || null,
-          tolglNm: inv?.buyerClients?.companyName || null,
-          toloc: inv?.buyerClients?.officeAddress || null,
-          tostcd: buyerStateCode,
-          topin: inv?.buyerClients?.poBox || null,
-        }
-      : {}),
+...(inv?.transactionType === "Bill To - Ship To" ||
+   inv?.transactionType === "COMBINED"
+? {
+    togstin: inv?.buyerClients?.gstin || buyerGstin,
+    totrdNm: inv?.buyerClients?.companyName || null,
+    tolglNm: inv?.buyerClients?.companyName || null,
+    toloc: inv?.buyerClients?.officeAddress || null,
+    tostcd: inv?.buyerClients?.masterStateNames?.stateCode || buyerStateCode,
+    topin: inv?.buyerClients?.poBox || null,
+  }
+: {}),
 
 
-    // ================= DISPATCH FROM =================
-    ...(inv?.trnTyp === "Bill From - Dispatch From" || inv?.trnTyp === "COMBINED"
-      ? {
-          dgstin: sellerGstin,
-          dtrdNm: inv?.company_Name || null,
-          dlglNm: inv?.company_Name || null,
-          dloc: inv?.addressForIRN || null,
-          ddst: inv?.company_State || null,
-          dstcd: sellerStateCode,
-          dpin: inv?.companyBranches?.pinCode || null,
-        }
-      : {}),
+...(inv?.transactionType === "Bill From - Dispatch From" ||
+   inv?.transactionType === "COMBINED"
+? {
+    dgstin: inv?.companyBranches?.gstin || sellerGstin,
+    dtrdNm: inv?.company_Name || null,
+    dlglNm: inv?.company_Name || null,
+    dloc: inv?.addressForIRN || null,
+    ddst: inv?.company_State || null,
+    dstcd: inv?.stateCode || sellerStateCode,
+    dpin: inv?.companyBranches?.pinCode || null,
+  }
+: {}),
     subSplyTyp: "Supply",
     genIrn: true,
     genewb: "Y",
