@@ -614,19 +614,7 @@ const selectedTrnTyp = inv?.transactionType || "REG";
 
     return `${dd}-${mm}-${yyyy}`;
   };
-const trnType = (selectedTrnTyp || "").trim();
 
-console.log("selectedTrnTyp =", `"${selectedTrnTyp}"`);
-  const showShipTo =
-  selectedTrnTyp === "Bill To - Ship To" ||
-  selectedTrnTyp === "COMBINED";
-
-  const showDispatch =
-  selectedTrnTyp === "Bill From - Dispatch From" ||
-  selectedTrnTyp === "COMBINED";
-
-console.log("showShipTo =", showShipTo);
-console.log("showDispatch =", showDispatch);
 
   return {
     //id: refid01,
@@ -676,21 +664,21 @@ console.log("showDispatch =", showDispatch);
 
     // ================= SHIP TO =================
  // Ship To
-togstin: showShipTo ? (inv?.buyerClients?.gstin || buyerGstin) : null,
-totrdNm: showShipTo ? (inv?.buyerClients?.companyName || "") : "",
-tolglNm: showShipTo ? (inv?.buyerClients?.companyName || "") : "",
-toloc: showShipTo ? (inv?.buyerClients?.officeAddress || "") : "",
-tostcd: showShipTo ? buyerStateCode : "",
-topin: showShipTo ? (inv?.buyerClients?.poBox || "") : "",
+togstin: inv?.buyerClients?.gstin || buyerGstin ,
+totrdNm: inv?.buyerClients?.companyName || "" ,
+tolglNm: inv?.buyerClients?.companyName || "" ,
+toloc: inv?.buyerClients?.officeAddress || "",
+tostcd: inv?. buyerStateCode ,
+topin: inv?.buyerClients?.poBox || "",
 
 // Dispatch From
-dgstin: showDispatch ? (inv?.clients?.companyBranches?.gstin || sellerGstin) : null,
-dtrdNm: showDispatch ? (inv?.company_Name || "") : "",
-dlglNm: showDispatch ? (inv?.company_Name || "") : "",
-dloc: showDispatch ? (inv?.companyBranches?.poBox || "") : "",
-ddst: showDispatch ? (inv?.company_State || "") : "",
-dstcd: showDispatch ? sellerStateCode : "",
-dpin: showDispatch ? (inv?.companyBranches?.pinCode || "") : "",
+dgstin: inv?.clients?.companyBranches?.gstin || sellerGstin,
+dtrdNm:  inv?.company_Name || "",
+dlglNm: inv?.company_Name || "",
+dloc: inv?.companyBranches?.poBox || "",
+ddst: inv?.company_State || "",
+dstcd: inv?.sellerStateCode || sellerStateCode,
+dpin:  inv?.companyBranches?.pinCode || "",
 
     // ================= TRANSPORT =================
     subSplyTyp: "Supply",
