@@ -616,39 +616,40 @@ const selectedTrnTyp = inv?.transactionType || "REG";
   };
 
 
-  return {
-    //id: refid01,
-    id: inv?.invoiceNumber, //ateeq chagned on 3 07 2026.... as refid not required.
+return {
+    id: inv?.invoiceNumber,
     userGstin: sellerGstin,
-    pobCode: null,
     supplyType: "O",
     ntr: isInterState ? "Inter" : "Intra",
     docType: "RI",
     catg: selectedCatg || "B2B",
     dst: "O",
-    trnTyp: selectedTrnTyp,
-    no: inv?.invoiceNumber,
+
+    // Transaction Type from invoice binding
+    trnTyp: inv?.trnTyp || null,
+      no: inv?.invoiceNumber,
     dt: formatDate(invoiceCreatedOn),
     pos: buyerStateCode,
     rchrg: "N",
     taxSch: "GST",
     fy: inv?.tYear || "26-27",
 
+
     // ================= SELLER =================
     sgstin: sellerGstin,
     strdNm: inv?.company_Name || null,
     slglNm: inv?.company_Name || null,
     sbnm: inv?.company_Name || null,
-    // sflno: null,
-     sflno: inv?.floorAddressForIRN || null, //ateeq changed on 02 july to from database.
-    // sloc: inv?.companyBranches?.officeAddress || null,
-    sloc: inv?.addressForIRN || null,//ateeq changed on 02 july to from database.
+    sflno: inv?.floorAddressForIRN || null,
+    sloc: inv?.addressForIRN || null,
     sdst: inv?.company_State || null,
     sstcd: sellerStateCode,
     spin: inv?.companyBranches?.pinCode || inv?.companyBranches?.poBoxCode || null,
     sph: inv?.companyBranches?.mobile || null,
     sem: inv?.companyBranches?.email || null,
 
+
+    // ================= BUYER =================
     // ================= BUYER =================
     bgstin: buyerGstin,
     btrdNm: inv?.buyerClients?.companyName || null,
@@ -659,76 +660,42 @@ const selectedTrnTyp = inv?.transactionType || "REG";
     bdst: inv?.buyerClients?.masterStateNames?.stateName || null,
     bstcd: buyerStateCode,
     bpin: inv?.buyerClients?.poBox || null,
-    bph: inv?.buyerClients?.mobile || null, //ateeq changed from phone to Mobile for buyer
+    bph: inv?.buyerClients?.mobile || null,
     bem: inv?.buyerClients?.email || null,
 
+
     // ================= SHIP TO =================
- // Ship To
-togstin: inv?.buyerClients?.gstin || buyerGstin ,
-totrdNm: inv?.buyerClients?.companyName || "" ,
-tolglNm: inv?.buyerClients?.companyName || "" ,
-toloc: inv?.buyerClients?.officeAddress || "",
-tostcd: inv?. buyerStateCode ,
-topin: inv?.buyerClients?.poBox || "",
+    ...(inv?.trnTyp === "Bill To - Ship To" || inv?.trnTyp === "COMBINED"
+      ? {
+          togstin: inv?.buyerClients?.gstin || buyerGstin,
+          totrdNm: inv?.buyerClients?.companyName || null,
+          tolglNm: inv?.buyerClients?.companyName || null,
+          toloc: inv?.buyerClients?.officeAddress || null,
+          tostcd: buyerStateCode,
+          topin: inv?.buyerClients?.poBox || null,
+        }
+      : {}),
 
-// Dispatch From
-dgstin: inv?.clients?.companyBranches?.gstin || sellerGstin,
-dtrdNm:  inv?.company_Name || "",
-dlglNm: inv?.company_Name || "",
-dloc: inv?.companyBranches?.poBox || "",
-ddst: inv?.company_State || "",
-dstcd: inv?.sellerStateCode || sellerStateCode,
-dpin:  inv?.companyBranches?.pinCode || "",
 
-    // ================= TRANSPORT =================
+    // ================= DISPATCH FROM =================
+    ...(inv?.trnTyp === "Bill From - Dispatch From" || inv?.trnTyp === "COMBINED"
+      ? {
+          dgstin: sellerGstin,
+          dtrdNm: inv?.company_Name || null,
+          dlglNm: inv?.company_Name || null,
+          dloc: inv?.addressForIRN || null,
+          ddst: inv?.company_State || null,
+          dstcd: sellerStateCode,
+          dpin: inv?.companyBranches?.pinCode || null,
+        }
+      : {}),
+
+
     subSplyTyp: "Supply",
-    transId: inv?.transporterID || null, //ateeq added here on 27 06 2026...,,
-    transMode: inv?.transportMode || null, //ateeq added here on 27 06 2026...,,
-    transDist: inv?.distance || null, //ateeq added here on 27 06 2026...
-    transName: inv?.transport||inv?. transporterName, //ateeq added here on 27 06 2026...,
-    transDocNo: inv?.transporterDocNo || null, //ateeq added here on 27 06 2026...,,,
-    transDocDate: inv?.deliveryNoteDate || null, //ateeq added here on 27 06 2026...,,,
-    vehNo: inv?.vehicleNo || null,
-    vehTyp: "R",
-
-    // ================= TOTALS =================
-    tottxval: totTxVal,
-    totiamt: totIgst,
-    totcamt: totCgst,
-    totsamt: totSgst,
-    totinvval: totalInvVal,
-    totdisc: 0,
-    totothchrg: 0,
-    totcsamt: 0,
-    totstcsamt: 0,
-    rndOffAmt: 0,
-
-    // ================= ITEMS =================
-    itemList: productList.map((item, index) => ({
-      num: String(index + 1).padStart(5, "0"),
-      prdNm: item?.description || item?.prdNm || "New Product",
-      //prdDesc: "-",
-      hsnCd: item?.hsncode || "73041190",
-      qty: Number(item?.quantity || 1),
-      unit: sanitizeUQC(item?.uom),
-      unitPrice: Number(item?.quantityAmount || 0),
-      txval: Number(item?.totalAmount || 0),
-      sval: Number(item?.totalAmount || 0),
-      rt: Number(item?.gstPer || 18),
-      irt: isInterState ? Number(item?.gstPer || 18) : 0,
-      iamt: isInterState ? Number(item?.igstAmount || 0) : 0,
-      camt: !isInterState ? Number(item?.cgstAmount || 0) : 0,
-      samt: !isInterState ? Number(item?.sgstAmount || 0) : 0,
-      itmVal: Number(item?.totalAmount || 0) + (isInterState ? Number(item?.igstAmount || 0) : (Number(item?.cgstAmount || 0) + Number(item?.sgstAmount || 0))),
-      invItmOtherDtls: []
-    })),
-    invOthDocDtls: [],
-    invRefPreDtls: [{ oinum: null, oidt: null, othRefNo: null }],
-    invRefContDtls: [{ raref: null, radt: null, tendref: null, contref: null, extref: null, projref: null, poref: null, porefdt: null }],
     genIrn: true,
     genewb: "Y",
     signedDataReq: true
-  };
+};
 };
 
 const handleDownloadEInvoice = async () => {
