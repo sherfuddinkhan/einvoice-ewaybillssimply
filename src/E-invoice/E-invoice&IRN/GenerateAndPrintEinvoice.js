@@ -617,7 +617,9 @@ const selectedTrnTyp = inv?.transactionType || "REG";
 
 
 return {
+
     id: inv?.invoiceNumber,
+
     userGstin: sellerGstin,
     supplyType: "O",
     ntr: isInterState ? "Inter" : "Intra",
@@ -625,7 +627,9 @@ return {
     catg: selectedCatg || "B2B",
     dst: "O",
 
-    // Transaction Type from invoice binding
+
+    // ================= INVOICE DETAILS =================
+
     trnTyp: inv?.transactionType || null,
     no: inv?.invoiceNumber,
     dt: formatDate(invoiceCreatedOn),
@@ -634,65 +638,335 @@ return {
     taxSch: "GST",
     fy: inv?.tYear || "26-27",
 
+// ================= ITEM LIST =================
+
+itemList:
+
+productList.map((item, index) => ({
+
+    // Mandatory for E-Way Bill
+    num:
+        index + 1,
+
+
+    // Product Name
+    productName:
+        item?.description || "",
+
+
+    prdNm:
+        item?.description || "",
+
+
+    prdDesc:
+        item?.description || "",
+
+
+    // HSN
+    hsnCd:
+        String(item?.hsncode || ""),
+
+
+    // Quantity
+    qty:
+        Number(item?.quantity || 0),
+
+
+    quantity:
+        Number(item?.quantity || 0),
+
+
+    // UOM
+    unit:
+        item?.uom || "NOS",
+
+
+    qtyUnit:
+        item?.uom || "NOS",
+
+
+    // Unit Price
+    unitPrice:
+        Number(item?.quantityAmount || 0),
+
+
+    // Taxable value
+    sval:
+        Number(item?.totalAmount || 0),
+
+
+    taxableValue:
+        Number(item?.totalAmount || 0),
+
+
+    // GST
+    gstRate:
+        Number(item?.gstPer || 0),
+
+
+    cgstRate:
+        Number(item?.cgstPer || 0),
+
+
+    sgstRate:
+        Number(item?.sgstPer || 0),
+
+
+    igstRate:
+        Number(item?.igstPer || 0),
+
+
+    camt:
+        Number(item?.cgstAmount || 0),
+
+
+    samt:
+        Number(item?.sgstAmount || 0),
+
+
+    iamt:
+        Number(item?.igstAmount || 0)
+
+})),
+
+
+
+
+
+    // ================= TOTAL VALUES =================
+
+    tottxval:
+        (productList?.itemList || []).reduce(
+            (sum, item) =>
+                sum +
+                (
+                    Number(item?.qty || 0) *
+                    Number(item?.unitPrice || 0)
+                ),
+            0
+        ),
+
+
+    totcamt:
+        (productList?.itemList || []).reduce(
+            (sum, item) =>
+                sum + Number(item?.camt || 0),
+            0
+        ),
+
+
+    totsamt:
+        (productList?.itemList || []).reduce(
+            (sum, item) =>
+                sum + Number(item?.samt || 0),
+            0
+        ),
+
+
+    totiamt:
+        (productList?.itemList || []).reduce(
+            (sum, item) =>
+                sum + Number(item?.iamt || 0),
+            0
+        ),
+
+
+    totinvval:
+        (
+            (productList?.itemList || []).reduce(
+                (sum, item) =>
+                    sum +
+                    (
+                        Number(item?.qty || 0) *
+                        Number(item?.unitPrice || 0)
+                    ),
+                0
+            )
+            +
+            (productList?.itemList || []).reduce(
+                (sum, item) =>
+                    sum +
+                    Number(item?.camt || 0) +
+                    Number(item?.samt || 0) +
+                    Number(item?.iamt || 0),
+                0
+            )
+        ),
+
+
 
     // ================= SELLER =================
-    sgstin: sellerGstin,
-    strdNm: inv?.company_Name || null,
-    slglNm: inv?.company_Name || null,
-    sbnm: inv?.company_Name || null,
+
+    sgstin: inv?.companyBranches?.gstin,
+    strdNm: inv?.company_Name || "",
+    slglNm: inv?.company_Name || "",
+    sbnm: inv?.company_Name || "",
     sflno: inv?.floorAddressForIRN || null,
     sloc: inv?.addressForIRN || null,
     sdst: inv?.company_State || null,
     sstcd: sellerStateCode,
     spin: inv?.companyBranches?.pinCode || inv?.companyBranches?.poBoxCode || null,
-    sph: inv?.companyBranches?.mobile || null,
+    sph: inv?.companyBranches?.mobile ?.replace(/\D/g, "").slice(-10) || null,
     sem: inv?.companyBranches?.email || null,
 
 
-    
-    // ================= BUYER =================
-    bgstin: buyerGstin,
-    btrdNm: inv?.buyerClients?.companyName || null,
-    blglNm: inv?.buyerClients?.companyName || null,
-    bbnm: inv?.buyerClients?.companyName || null,
-    bflno: null,
-    bloc: inv?.buyerClients?.officeAddress || null,
-    bdst: inv?.buyerClients?.masterStateNames?.stateName || null,
-    bstcd: buyerStateCode,
-    bpin: inv?.buyerClients?.poBox || null,
-    bph: inv?.buyerClients?.mobile || null,
-    bem: inv?.buyerClients?.email || null,
 
+    // ================= BUYER =================
+
+    bgstin: inv?.clients.gstin || "",
+    btrdNm: inv?.clients?.companyName || "",
+    blglNm: inv?. clients ?.companyName || "",
+    bbnm: inv?.clients ?.companyName || "",
+    bflno: inv?.Clients?.officeAddress?.trim() ||
+    "ABESTOS COLONY",
+    bloc: inv?. clients ?.officeAddress || "",
+    bdst: inv?.clients ?.masterStateNames?.stateName || "",
+    bstcd:inv?.clients ?.masterStateNames?.stateCode,
+    bpin: inv?.clients ?.poBox ?.replace(/\D/g, "").slice(-6) || null,
+    bph: inv?.clients ?.mobile ?.replace(/\D/g, "").slice(-10) || null,
+    bem: inv?.buyerClients.email,
+        
+
+
+
+// ================= SHIP TO =================
 
 ...(inv?.transactionType === "Bill To - Ship To" ||
    inv?.transactionType === "COMBINED"
 ? {
-    togstin: inv?.buyerClients?.gstin || buyerGstin,
-    totrdNm: inv?.buyerClients?.companyName || null,
-    tolglNm: inv?.buyerClients?.companyName || null,
-    toloc: inv?.buyerClients?.officeAddress || null,
-    tostcd: inv?.buyerClients?.masterStateNames?.stateCode || buyerStateCode,
-    topin: inv?.buyerClients?.poBox || null,
-  }
+
+    togstin:
+        inv?.buyerClients?.gstin ||
+        buyerGstin ||
+        "",
+
+    totrdNm:
+        inv?.buyerClients?.companyName?.trim() ||
+        "",
+
+    tolglNm:
+        inv?.buyerClients?.companyName?.trim() ||
+        "",
+
+    tobnm:
+        inv?.buyerClients?.officeAddress?.trim() ||
+        "",
+
+    toloc:
+        inv?.buyerClients?.officeAddress?.trim() ||
+        "",
+
+    tostcd:
+        inv?.buyerClients?.masterStateNames?.stateCode ||
+        buyerStateCode ||
+        "",
+
+    topin:
+        inv?.buyerClients?.pinCode ||
+        inv?.buyerClients?.poBox
+          ?.match(/\b\d{6}\b/)?.[0] ||
+        ""
+
+}
 : {}),
 
+
+// ================= DISPATCH FROM =================
 
 ...(inv?.transactionType === "Bill From - Dispatch From" ||
    inv?.transactionType === "COMBINED"
 ? {
-    dgstin: inv?.companyBranches?.gstin || sellerGstin,
-    dtrdNm: inv?.company_Name || null,
-    dlglNm: inv?.company_Name || null,
-    dloc: inv?.addressForIRN || null,
-    ddst: inv?.company_State || null,
-    dstcd: inv?.stateCode || sellerStateCode,
-    dpin: inv?.companyBranches?.pinCode || null,
-  }
+
+    dgstin:
+        inv?.companyBranches?.gstin ||
+        sellerGstin ||
+        "",
+
+    dtrdNm:
+        inv?.company_Name?.trim() ||
+        "",
+
+    dlglNm:
+        inv?.company_Name?.trim() ||
+        "",
+
+    dbnm:
+        inv?.addressForIRN?.trim() ||
+        "",
+
+    dloc:
+        inv?.addressForIRN?.trim() ||
+        "",
+
+    ddst:
+        inv?.company_City ||
+        "",
+
+    dstcd:
+        sellerStateCode ||
+        "",
+
+    dpin:
+        inv?.companyBranches?.pinCode ||
+        ""
+
+}
 : {}),
+
+
+    // ================= TRANSPORT DETAILS =================
+
+    transId:
+        inv?.transporterID ||
+        inv?.transporterGSTIN ||
+        null,
+
+
+    transName:
+        inv?.transporterName || null,
+
+
+    transMode:
+        inv?.transportMode || null,
+
+
+    distance:
+        Number(inv?.distance || 0),
+
+
+    transDist:
+        Number(inv?.distance || 0),
+
+
+    vehNo:
+        inv?.vehicleNo || null,
+
+
+    transDocNo:
+        inv?.transporterDocNo || null,
+
+
+    transDocDate:
+        inv?.deliveryNoteDate ||
+        inv?.transDocDate ||
+        null,
+
+
+    vehTyp:
+        inv?.vehicleType || null,
+
+
+
+    // ================= FLAGS =================
+
     subSplyTyp: "Supply",
+
     genIrn: true,
+
     genewb: "Y",
+
     signedDataReq: true
+
 };
 };
 
@@ -930,23 +1204,6 @@ export const GenerateAndPrintEinvoice = () => {
     if (!invoiceData) return;
     const basePayload = createBasePayload(invoiceData, dynamicId, category, invoiceCreatedOn, refid01);
     setPayload(recalculateTotals(basePayload));
-    console.log("Ship To:", {
-  togstin: basePayload.togstin,
-  totrdNm: basePayload.totrdNm,
-  tolglNm: basePayload.tolglNm,
-  toloc: basePayload.toloc,
-  tostcd: basePayload.tostcd,
-  topin: basePayload.topin,
-});
-
-console.log("Dispatch:", {
-  dgstin: basePayload.dgstin,
-  dtrdNm: basePayload.dtrdNm,
-  dlglNm: basePayload.dlglNm,
-  dloc: basePayload.dloc,
-  dstcd: basePayload.dstcd,
-  dpin: basePayload.dpin,
-});
   };
 
   useEffect(() => {
@@ -1149,63 +1406,6 @@ console.log("Payload state:", payload.trnTyp);
     genewb: genEwb,
   }),
 };
-console.log("final payload trntype", finalPayload.trnTyp);
-// Remove Dispatch From for BILLTO_SHIPTO
-if (finalPayload.trnTyp === "Bill To - Ship To") {
-  delete finalPayload.dgstin;
-  delete finalPayload.dtrdNm;
-  delete finalPayload.dlglNm;
-  delete finalPayload.dbnm;
-  delete finalPayload.dflno;
-  delete finalPayload.dloc;
-  delete finalPayload.ddst;
-  delete finalPayload.dstcd;
-  delete finalPayload.dpin;
-}
-
-// Remove Ship To for BILLFROM_DISPATCHFROM
-if (finalPayload.trnTyp === "Bill From - Dispatch From") {
-  delete finalPayload.togstin;
-  delete finalPayload.totrdNm;
-  delete finalPayload.tolglNm;
-  delete finalPayload.tobnm;
-  delete finalPayload.toloc;
-  delete finalPayload.tostcd;
-  delete finalPayload.topin;
-}
-
-// Remove both for REG
-if (finalPayload.trnTyp === "REG") {
-  delete finalPayload.dgstin;
-  delete finalPayload.dtrdNm;
-  delete finalPayload.dlglNm;
-  delete finalPayload.dbnm;
-  delete finalPayload.dflno;
-  delete finalPayload.dloc;
-  delete finalPayload.ddst;
-  delete finalPayload.dstcd;
-  delete finalPayload.dpin;
-
-  delete finalPayload.togstin;
-  delete finalPayload.totrdNm;
-  delete finalPayload.tolglNm;
-  delete finalPayload.tobnm;
-  delete finalPayload.toloc;
-  delete finalPayload.tostcd;
-  delete finalPayload.topin;
-}
-
-console.log("🚀 Final Payload:", finalPayload);
-console.log("Ship To:", {
-  trnTyp: finalPayload.trnTyp,
-  togstin: finalPayload.togstin,
-  totrdNm: finalPayload.totrdNm,
-  tolglNm: finalPayload.tolglNm,
-  toloc: finalPayload.toloc,
-  tostcd: finalPayload.tostcd,
-  topin: finalPayload.topin,
-});
-
       const res = await fetch(
         "https://einvoice.fcssoftwares.com/api/gst/einvoice/generate-irn",
         // Api for local node.js is  http://localhost:3001/proxy/irn/addInvoice
