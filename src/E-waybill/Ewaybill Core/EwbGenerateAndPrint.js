@@ -27,52 +27,119 @@ const EwbGenerateAndPrint = () => {
   const [authCredentials, setAuthCredentials] = useState({ token: "YOUR_AUTH_TOKEN", companyId: "YOUR_COMPANY_ID" });
 
   const [formData, setFormData] = useState({
-    supplyType: "O",
-    subSupplyType: "1",
-    docType: "INV",
-    docNo: "Topaz340290",
-    invType: "B2B",
-    docDate: "15/11/2025",
-    transactionType: 1,
-    fromGstin: "",
-    fromTrdName: "",
-    dispatchFromGstin: "",
-    dispatchFromTradeName: "",
-    fromAddr1: "",
-    fromAddr2: "",
-    fromPlace: "",
-    fromPincode: null,
-    fromStateCode: null,
-    actFromStateCode: null,
-    toGstin: "",
-    toTrdName: "",
-    toAddr1: "",
-    toAddr2: "",
-    toPlace: "",
-    toPincode: null,
-    toStateCode: null,
-    actToStateCode: null,
-    totInvValue: 0,
-    totalValue: 0,
-    cgstValue: 0,
-    sgstValue: 0,
-    igstValue: 0,
-    cessValue: 0,
-    cessNonAdvolValue: 0,
-    otherValue: 0,
-    transMode: 1, // by default mode 1
-    transDistance: "",
-    transDocDate: null,
-    transDocNo: "",
-    transporterId: "",
-    transporterName: "",
-    vehicleNo: "",
-    vehicleType: "R",
-    itemList: [],
-    companyId: null,
-    userGstin: "",
-    forceDuplicateCheck: true
-  });
+  // ============================================
+  // DOCUMENT
+  // ============================================
+  supplyType: "O",
+  subSupplyType: "1",
+  docType: "INV",
+  invType: "B2B",
+
+  transactionType: "Regular",
+
+  docNo: "",
+  docDate: "",
+
+  // ============================================
+  // SELLER (BILL FROM)
+  // ============================================
+  fromGstin: "",
+  fromTrdName: "",
+  fromLegalName: "",
+  fromAddr1: "",
+  fromAddr2: "",
+  fromPlace: "",
+  fromPincode: "",
+  fromStateCode: "",
+  actFromStateCode: "",
+
+  // ============================================
+  // DISPATCH FROM
+  // ============================================
+  dispatchFromGstin: "",
+  dispatchFromTradeName: "",
+  dispatchFromLegalName: "",
+  dispatchFromAddr1: "",
+  dispatchFromAddr2: "",
+  dispatchFromPlace: "",
+  dispatchFromPincode: "",
+  dispatchFromStateCode: "",
+
+  // ============================================
+  // BUYER (BILL TO)
+  // ============================================
+  buyerGstin: "",
+  buyerTradeName: "",
+  buyerLegalName: "",
+  buyerAddr1: "",
+  buyerAddr2: "",
+  buyerPlace: "",
+  buyerPincode: "",
+  buyerStateCode: "",
+
+  // ============================================
+  // TO (Payload Fields)
+  // These will be populated from Buyer while
+  // generating the payload.
+  // ============================================
+  toGstin: "",
+  toTrdName: "",
+  toLegalName: "",
+  toAddr1: "",
+  toAddr2: "",
+  toPlace: "",
+  toPincode: "",
+  toStateCode: "",
+  actToStateCode: "",
+
+  // ============================================
+  // SHIP TO
+  // ============================================
+  shipToGstin: "",
+  shipToTradeName: "",
+  shipToLegalName: "",
+  shipToAddr1: "",
+  shipToAddr2: "",
+  shipToPlace: "",
+  shipToPincode: "",
+  shipToStateCode: "",
+
+  // ============================================
+  // VALUE DETAILS
+  // ============================================
+  totalValue: 0,
+  cgstValue: 0,
+  sgstValue: 0,
+  igstValue: 0,
+  cessValue: 0,
+  cessNonAdvolValue: 0,
+  otherValue: 0,
+  totInvValue: 0,
+
+  // ============================================
+  // TRANSPORT
+  // ============================================
+  transMode: "1",
+  transDistance: "",
+  transDocDate: "",
+  transDocNo: "",
+  transporterId: "",
+  transporterName: "",
+  vehicleNo: "",
+  vehicleType: "R",
+
+  // ============================================
+  // ITEMS
+  // ============================================
+  itemList: [],
+
+  // ============================================
+  // SYSTEM
+  // ============================================
+  companyId: null,
+  userGstin: "",
+  forceDuplicateCheck: true,
+});
 
   const [pdfMessage, setPdfMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -113,7 +180,14 @@ const EwbGenerateAndPrint = () => {
       token: parsedToken,
       companyId: String(parsedCompanyId),
     });
+      const sellerStateCode =
+         invoiceData.clients?.masterStateNames?.stateCode;
 
+      const buyerStateCode =
+      invoiceData.buyerClients?.masterStateNames?.stateCode;
+
+      const isInterState =
+      String(sellerStateCode) !== String(buyerStateCode);
     // Process array elements dynamically from invoiceProductDetails
     const mappedItems = (invoiceData.invoiceProductDetails || []).map(item => {
       const taxableAmt = parseFloat(item.totalAmount) || 0;
@@ -123,87 +197,242 @@ const EwbGenerateAndPrint = () => {
       const computedTotalTax = taxableAmt * (gstPercentage / 100);
       const halfTaxAmount = computedTotalTax / 2;
 
-      return {
-        productName: item.description ? item.description.substring(0, 50) : null,
-        productDesc:invoiceData.invoiceProductDetails.description || null,
-        hsnCode: item.hsncode || "730411",
-        quantity: parseFloat(item.quantity) || 1,
-        qtyUnit: item.uom || "NOS",
-        taxableAmount: taxableAmt,
-        sgstRate: gstPercentage > 0 ? gstPercentage / 2 : 0,
-        cgstRate: gstPercentage > 0 ? gstPercentage / 2 : 0,
-        igstRate: 0.00,
-        cessRate: 0.00,
-        cessNonAdvol: 0.00,
-        iamt: 0.00,
-        camt: parseFloat(item.cgstAmount) || halfTaxAmount,
-        samt: parseFloat(item.sgstAmount) || halfTaxAmount,
-        csamt: 0.00,
-        txp: "T"
-      };
+     return {
+  productName: item.description?.substring(0, 50) || "",
+  productDesc: item.description || "",
+  hsnCode: item.hsncode || "730411",
+  quantity: Number(item.quantity) || 1,
+  qtyUnit: item.uom || "NOS",
+  taxableAmount: taxableAmt,
+
+  cgstRate: isInterState ? 0 : gstPercentage / 2,
+  sgstRate: isInterState ? 0 : gstPercentage / 2,
+  igstRate: isInterState ? gstPercentage : 0,
+
+  camt: isInterState ? 0 : (Number(item.cgstAmount) || halfTaxAmount),
+  samt: isInterState ? 0 : (Number(item.sgstAmount) || halfTaxAmount),
+  iamt: isInterState
+    ? Number(item.igstAmount || computedTotalTax)
+    : 0,
+
+  cessRate: 0,
+  cessNonAdvol: 0,
+  csamt: 0,
+  txp: "T",
+};
     });
 
-    // Sum individual array blocks to formulate clean aggregated invoice totals
-    const aggregatedTaxable = mappedItems.reduce((sum, item) => sum + item.taxableAmount, 0);
-    const aggregatedCgst = mappedItems.reduce((sum, item) => sum + item.camt, 0);
-    const aggregatedSgst = mappedItems.reduce((sum, item) => sum + item.samt, 0);
-    const aggregatedInvoiceTotal = aggregatedTaxable + aggregatedCgst + aggregatedSgst;
+
+   const aggregatedTaxable = mappedItems.reduce(
+  (sum, item) => sum + Number(item.taxableAmount || 0),
+  0
+);
+
+const aggregatedCgst = mappedItems.reduce(
+  (sum, item) => sum + Number(item.camt || 0),
+  0
+);
+
+const aggregatedSgst = mappedItems.reduce(
+  (sum, item) => sum + Number(item.samt || 0),
+  0
+);
+
+const aggregatedIgst = mappedItems.reduce(
+  (sum, item) => sum + Number(item.iamt || 0),
+  0
+);
+
+const aggregatedInvoiceTotal =
+  aggregatedTaxable +
+  aggregatedCgst +
+  aggregatedSgst +
+  aggregatedIgst;
 
     // Determine fallback values for template text fields safely
     const formattedVehicleNo = invoiceData.vehicleNo === "vehicle no" ? "AP28BN4797" : (invoiceData.vehicleNo || "AP28BN4797");
     const formattedBuyerGstin = (invoiceData.buyerClients?.gstin === "." || !invoiceData.buyerClients?.gstin) ? "36AAAAU1183B1Z0" : invoiceData.buyerClients.gstin;
 
-    setFormData((prev) => ({
-      ...prev,
-     //docNo: dynamicId,
-     docNo: invoiceData.invoiceNumber || null,
-     docDate: invoiceData.deliveryNoteDate || null, 
-      
-      // --- SELLER (SWASTIK MACHINERY CORPORATION) ---
-      fromGstin: parsedGstin,
-      fromTrdName: invoiceData.company_Name || null,
-      dispatchFromGstin: parsedGstin,
-      dispatchFromTradeName: invoiceData.company_Name || null,
-      fromAddr1: invoiceData.company_Address || null,
-      fromAddr2: invoiceData.company_City || null,
-      fromPlace: invoiceData.company_City || null,
-      fromPincode: parseInt(invoiceData.company_PINCode) || null,
-      fromStateCode: parseInt(invoiceData.clients?.masterStateNames?.stateCode) || null,
-      actFromStateCode:invoiceData.clients?.masterStateNames?.stateCode || null,
-   
-      // --- BUYER (buyerClients Structure mapping) ---
-      toGstin: formattedBuyerGstin,
-      toTrdName: invoiceData.buyerClients?.companyName || null,
-      toAddr1: invoiceData.buyerClients?.officeAddress || null,
-      toAddr2: invoiceData.buyerClients?.poBox || null,
-      toPlace: invoiceData.buyerClients?.stateName || null,
-      toPincode: parseInt(invoiceData.buyerClients?.poBox) || null,
-      toStateCode: parseInt(invoiceData.buyerClients?.masterStateNames?.stateCode) || null,
-      actToStateCode: invoiceData.buyerClients?.masterStateNames?.stateCode || null,
+setFormData((prev) => ({
+  ...prev,
 
-   
-      // --- MATHEMATICAL VALUATIONS ---
-      totalValue: aggregatedTaxable,
-      cgstValue: aggregatedCgst,
-      sgstValue: aggregatedSgst,
-      igstValue: 0.00,
-      totInvValue: aggregatedInvoiceTotal,
+  //=================================================
+  // DOCUMENT
+  //=================================================
+  docNo: invoiceData.invoiceNumber || "",
+  docDate: invoiceData.deliveryNoteDate || "",
 
-      // --- TRANSPORTATION ---
-      transDocDate: invoiceData.deliveryNoteDate || null,
-      transDocNo: invoiceData.transporterDocNo || null,
-      transporterId: invoiceData.transporterID || null,
-      transDistance: invoiceData.distance || null,
-      transporterName: invoiceData.transporterName || null,
-      vehicleNo: formattedVehicleNo,
+  //=================================================
+  // SELLER (BILL FROM)
+  //=================================================
+  fromGstin: parsedGstin,
+  fromTrdName: invoiceData.company_Name || "",
+  fromLegalName: invoiceData.company_Name || "",
+  fromAddr1: invoiceData.company_Address || "",
+  fromAddr2: invoiceData.company_City || "",
+  fromPlace: invoiceData.company_City || "",
+  fromPincode: Number(invoiceData.company_PINCode) || "",
+  fromStateCode: Number(invoiceData.clients?.masterStateNames?.stateCode) || "",
+  actFromStateCode: invoiceData.clients?.masterStateNames?.stateCode || "",
 
-      // --- BALANCED ITEM LINE ENTRIES ---
-      itemList: mappedItems,
-      
-      companyId: "null",
-      //companyId: Number(parsedCompanyId),
-      userGstin: parsedGstin,
-    }));
+  //=================================================
+  // DISPATCH FROM
+  // (Defaults to Seller. User can edit.)
+  //=================================================
+  dispatchFromGstin:
+    invoiceData.dispatchFromGstin || parsedGstin,
+
+  dispatchFromTradeName:
+    invoiceData.dispatchFromTradeName ||
+    invoiceData.company_Name ||
+    "",
+
+  dispatchFromLegalName:
+    invoiceData.dispatchFromLegalName ||
+    invoiceData.company_Name ||
+    "",
+
+  dispatchFromAddr1:
+    invoiceData.dispatchFromAddr1 ||
+    invoiceData.company_Address ||
+    "",
+
+  dispatchFromAddr2:
+    invoiceData.dispatchFromAddr2 ||
+    invoiceData.company_City ||
+    "",
+
+  dispatchFromPlace:
+    invoiceData.dispatchFromPlace ||
+    invoiceData.company_City ||
+    "",
+
+  dispatchFromPincode:
+    Number(invoiceData.dispatchFromPincode) ||
+    Number(invoiceData.company_PINCode) ||
+    "",
+
+  dispatchFromStateCode:
+    Number(invoiceData.dispatchFromStateCode) ||
+    Number(invoiceData.clients?.masterStateNames?.stateCode) ||
+    "",
+
+  //=================================================
+  // BUYER (BILL TO)
+  //=================================================
+  buyerGstin: formattedBuyerGstin,
+  buyerTradeName: invoiceData.buyerClients?.companyName || "",
+  buyerLegalName: invoiceData.buyerClients?.companyName || "",
+  buyerAddr1: invoiceData.buyerClients?.officeAddress || "",
+  buyerAddr2: invoiceData.buyerClients?.poBox || "",
+  buyerPlace:
+    invoiceData.buyerClients?.city ||
+    invoiceData.buyerClients?.stateName ||
+    "",
+  buyerPincode:
+    Number(invoiceData.buyerClients?.pinCode) || "",
+  buyerStateCode:
+    Number(invoiceData.buyerClients?.masterStateNames?.stateCode) || "",
+
+  //=================================================
+  // BILL TO (Payload Copy)
+  //=================================================
+  toGstin: formattedBuyerGstin,
+  toTrdName: invoiceData.buyerClients?.companyName || "",
+  toLegalName: invoiceData.buyerClients?.companyName || "",
+  toAddr1: invoiceData.buyerClients?.officeAddress || "",
+  toAddr2: invoiceData.buyerClients?.poBox || "",
+  toPlace:
+    invoiceData.buyerClients?.city ||
+    invoiceData.buyerClients?.stateName ||
+    "",
+  toPincode:
+    Number(invoiceData.buyerClients?.pinCode) || "",
+  toStateCode:
+    Number(invoiceData.buyerClients?.masterStateNames?.stateCode) || "",
+  actToStateCode:
+    invoiceData.buyerClients?.masterStateNames?.stateCode || "",
+
+  //=================================================
+  // SHIP TO
+  // (Defaults to Buyer. User can edit.)
+  //=================================================
+  shipToGstin:
+    invoiceData.shipToClient?.gstin ||
+    formattedBuyerGstin,
+
+  shipToTradeName:
+    invoiceData.shipToClient?.companyName ||
+    invoiceData.buyerClients?.companyName ||
+    "",
+
+  shipToLegalName:
+    invoiceData.shipToClient?.companyName ||
+    invoiceData.buyerClients?.companyName ||
+    "",
+
+  shipToAddr1:
+    invoiceData.shipToClient?.officeAddress ||
+    invoiceData.buyerClients?.officeAddress ||
+    "",
+
+  shipToAddr2:
+    invoiceData.shipToClient?.poBox ||
+    invoiceData.buyerClients?.poBox ||
+    "",
+
+  shipToPlace:
+    invoiceData.shipToClient?.city ||
+    invoiceData.shipToClient?.stateName ||
+    invoiceData.buyerClients?.city ||
+    invoiceData.buyerClients?.stateName ||
+    "",
+
+  shipToPincode:
+    Number(invoiceData.shipToClient?.pinCode) ||
+    Number(invoiceData.buyerClients?.pinCode) ||
+    "",
+
+  shipToStateCode:
+    Number(invoiceData.shipToClient?.masterStateNames?.stateCode) ||
+    Number(invoiceData.buyerClients?.masterStateNames?.stateCode) ||
+    "",
+
+  //=================================================
+  // VALUE DETAILS
+  //=================================================
+  totalValue: aggregatedTaxable,
+  cgstValue: aggregatedCgst,
+  sgstValue: aggregatedSgst,
+  igstValue: aggregatedIgst,
+  cessValue: 0,
+  cessNonAdvolValue: 0,
+  otherValue: 0,
+  totInvValue: aggregatedInvoiceTotal,
+
+  //=================================================
+  // TRANSPORT
+  //=================================================
+  transMode: "1",
+  transDistance: invoiceData.distance || "",
+  transDocDate: invoiceData.deliveryNoteDate || "",
+  transDocNo: invoiceData.transporterDocNo || "",
+  transporterId: invoiceData.transporterID || "",
+  transporterName: invoiceData.transporterName || "",
+  vehicleNo: formattedVehicleNo,
+  vehicleType: "R",
+
+  //=================================================
+  // ITEMS
+  //=================================================
+  itemList: mappedItems,
+
+  //=================================================
+  // SYSTEM
+  //=================================================
+  companyId: null,
+  userGstin: parsedGstin,
+}));
   }, []);
 /// for  Naming convention of items//
 const formatItemLabel = (field) => {
@@ -499,88 +728,95 @@ const formatLabel = (text) => {
     .replace(/^./, (str) => str.toUpperCase());
 };
 
+const isRegular =
+  formData.transactionType === "Regular";
+
+const isBillToShipTo =
+  formData.transactionType === "Bill To - Ship To";
+
+const isDispatchFrom =
+  formData.transactionType === "Bill From - Dispatch From";
+
+const isBoth =
+  formData.transactionType ===
+  "Bill From - Dispatch From & Bill To - Ship To";
 return (
-  <>
+  
     <form onSubmit={handleSubmit}>
-      {/* Main Fields Layout */}
+
+      {/* =======================================================
+          TRANSACTION DETAILS
+      ======================================================== */}
+
+      <h2 style={{ color: "#1677ff", marginBottom: 20 }}>
+        Transaction Details
+      </h2>
+
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
           gap: "16px",
           marginBottom: "30px",
         }}
       >
-        {/* Auto Generated Fields */}
-        {Object.keys(formData)
-          .filter(
-            (key) =>
-              ![
-                "itemList",
-                "invType",
-                "transMode",
-                "vehicleType",
-              ].includes(key)
-          )
-          .map((key) => (
-            <div
-              key={key}
-              style={{ display: "flex", flexDirection: "column" }}
-            >
-              <label
-                style={{
-                  fontWeight: "bold",
-                  marginBottom: "6px",
-                  fontSize: "14px",
-                  color: "#333",
-                  textTransform: "capitalize",
-                }}
-              >
-                {formatLabel(key)}
-              </label>
+        {/* Transaction Type */}
 
-              <input
-                type="text"
-                name={key}
-                value={formData[key] ?? ""}
-                onChange={handleChange}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  border: "1px solid #ccc",
-                  borderRadius: "4px",
-                  boxSizing: "border-box",
-                }}
-              />
-            </div>
-          ))}
-
-        {/* Invoice Type */}
         <div style={{ display: "flex", flexDirection: "column" }}>
           <label
             style={{
               fontWeight: "bold",
-              marginBottom: "6px",
-              fontSize: "14px",
-              color: "#333",
+              marginBottom: 6,
             }}
           >
+            Transaction Type
+          </label>
+
+          <select
+            name="transactionType"
+            value={formData.transactionType}
+            onChange={handleChange}
+            style={{
+              padding: "8px 12px",
+              border: "1px solid #ccc",
+              borderRadius: 4,
+            }}
+          >
+            <option value="Regular">
+              Regular
+            </option>
+
+            <option value="Bill To - Ship To">
+              Bill To - Ship To
+            </option>
+
+            <option value="Bill From - Dispatch From">
+              Bill From - Dispatch From
+            </option>
+
+            <option value="Bill From - Dispatch From & Bill To - Ship To">
+              Bill From - Dispatch From & Bill To - Ship To
+            </option>
+          </select>
+        </div>
+
+        {/* Invoice Type */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
             Invoice Type
           </label>
 
           <select
             name="invType"
-            value={formData.invType || ""}
+            value={formData.invType}
             onChange={handleChange}
             style={{
-              width: "100%",
               padding: "8px 12px",
               border: "1px solid #ccc",
-              borderRadius: "4px",
-              boxSizing: "border-box",
+              borderRadius: 4,
             }}
           >
-            <option value="">Select Invoice Type</option>
             <option value="B2B">B2B</option>
             <option value="B2C">B2C</option>
             <option value="SEZWP">SEZWP</option>
@@ -590,179 +826,711 @@ return (
           </select>
         </div>
 
-        {/* Transport Mode */}
+        {/* Supply Type */}
+
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <label
-            style={{
-              fontWeight: "bold",
-              marginBottom: "6px",
-              fontSize: "14px",
-              color: "#333",
-            }}
-          >
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Supply Type
+          </label>
+
+          <input
+            type="text"
+            name="supplyType"
+            value={formData.supplyType}
+            onChange={handleChange}
+          />
+        </div>
+
+        {/* Sub Supply */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Sub Supply Type
+          </label>
+
+          <input
+            type="text"
+            name="subSupplyType"
+            value={formData.subSupplyType}
+            onChange={handleChange}
+          />
+        </div>
+
+        {/* Document Type */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Document Type
+          </label>
+
+          <input
+            type="text"
+            name="docType"
+            value={formData.docType}
+            onChange={handleChange}
+          />
+        </div>
+
+        {/* Transport Mode */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
             Transport Mode
           </label>
 
           <select
             name="transMode"
-            value={formData.transMode || ""}
+            value={formData.transMode}
             onChange={handleChange}
-            style={{
-              width: "100%",
-              padding: "8px 12px",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              boxSizing: "border-box",
-            }}
           >
-            <option value="1">1-Road</option>
-            <option value="2">2-Rail</option>
-            <option value="3">3-Air</option>
-            <option value="4">4-Ship</option>
+            <option value="1">Road</option>
+            <option value="2">Rail</option>
+            <option value="3">Air</option>
+            <option value="4">Ship</option>
           </select>
         </div>
 
         {/* Vehicle Type */}
+
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <label
-            style={{
-              fontWeight: "bold",
-              marginBottom: "6px",
-              fontSize: "14px",
-              color: "#333",
-            }}
-          >
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
             Vehicle Type
           </label>
 
           <select
             name="vehicleType"
-            value={formData.vehicleType || ""}
+            value={formData.vehicleType}
             onChange={handleChange}
-            style={{
-              width: "100%",
-              padding: "8px 12px",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              boxSizing: "border-box",
-            }}
           >
-            <option value="">Select Vehicle Type</option>
             <option value="R">Regular</option>
             <option value="O">ODC</option>
           </select>
         </div>
       </div>
 
-      <hr
+      <hr />
+
+      {/* =======================================================
+          DOCUMENT DETAILS
+      ======================================================== */}
+
+      <h2
         style={{
-          border: "0",
-          borderTop: "1px solid #eee",
-          margin: "30px 0",
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
         }}
-      />
+      >
+        Document Details
+      </h2>
 
-      {/* Item List */}
-      <h3 style={{ marginBottom: "15px" }}>Items</h3>
-
-    {formData.itemList?.map((item, index) => (
-  <div
-    key={index}
-    style={{
-      border: "1px solid #ddd",
-      padding: "20px",
-      marginBottom: "20px",
-      borderRadius: "6px",
-      background: "#fdfdfd",
-    }}
-  >
-    <h4 style={{ marginTop: 0, marginBottom: "15px" }}>
-      Item {index + 1}
-    </h4>
-
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns:
-          "repeat(auto-fill, minmax(220px, 1fr))",
-        gap: "12px",
-      }}
-    >
-      {Object.keys(item).map((field) => (
-        <div
-          key={field}
-          style={{ display: "flex", flexDirection: "column" }}
-        >
-          <label
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "25px",
+        }}
+      >
+        {[
+          "docNo",
+          "docDate",
+        ].map((field) => (
+          <div
+            key={field}
             style={{
-              fontWeight: "bold",
-              marginBottom: "5px",
-              fontSize: "13px",
-              color: "#555",
+              display: "flex",
+              flexDirection: "column",
             }}
           >
-            {formatItemLabel(field)}
-          </label>
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
 
-          <input
-            type="text"
-            name={field}
-            value={item[field] ?? ""}
-            onChange={(e) => handleItemChange(index, e)}
+            <input
+              type={
+                field.toLowerCase().includes("date")
+                  ? "date"
+                  : "text"
+              }
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          SELLER (BILL FROM)
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Seller (Bill From) Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "fromGstin",
+          "fromTrdName",
+          "fromLegalName",
+          "fromAddr1",
+          "fromAddr2",
+          "fromPlace",
+          "fromPincode",
+          "fromStateCode",
+          "actFromStateCode",
+        ].map((field) => (
+          <div
+            key={field}
             style={{
-              width: "100%",
-              padding: "8px",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              boxSizing: "border-box",
+              display: "flex",
+              flexDirection: "column",
             }}
-          />
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="text"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+            {/* =======================================================
+          DISPATCH FROM
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Dispatch From Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "dispatchFromGstin",
+          "dispatchFromTradeName",
+          "dispatchFromLegalName",
+          "dispatchFromAddr1",
+          "dispatchFromAddr2",
+          "dispatchFromPlace",
+          "dispatchFromPincode",
+          "dispatchFromStateCode",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="text"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          BUYER (BILL TO)
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Buyer (Bill To) Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "buyerGstin",
+          "buyerTradeName",
+          "buyerLegalName",
+          "buyerAddr1",
+          "buyerAddr2",
+          "buyerPlace",
+          "buyerPincode",
+          "buyerStateCode",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="text"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          SHIP TO
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Ship To Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "shipToGstin",
+          "shipToTradeName",
+          "shipToLegalName",
+          "shipToAddr1",
+          "shipToAddr2",
+          "shipToPlace",
+          "shipToPincode",
+          "shipToStateCode",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="text"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+            {/* =======================================================
+          INVOICE VALUE DETAILS
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Invoice Value Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "totalValue",
+          "cgstValue",
+          "sgstValue",
+          "igstValue",
+          "cessValue",
+          "cessNonAdvolValue",
+          "otherValue",
+          "totInvValue",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="number"
+              step="0.01"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          TRANSPORT DETAILS
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Transport Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "transDistance",
+          "transDocNo",
+          "transDocDate",
+          "transporterId",
+          "transporterName",
+          "vehicleNo",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type={
+                field.toLowerCase().includes("date")
+                  ? "date"
+                  : "text"
+              }
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          ITEM DETAILS
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Item Details
+      </h2>
+
+      {formData.itemList?.map((item, index) => (
+        <div
+          key={index}
+          style={{
+            border: "1px solid #ddd",
+            borderRadius: 8,
+            padding: 20,
+            marginBottom: 25,
+            background: "#fafafa",
+          }}
+        >
+          <h3
+            style={{
+              marginTop: 0,
+              marginBottom: 20,
+              color: "#444",
+            }}
+          >
+            Item {index + 1}
+          </h3>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fill,minmax(220px,1fr))",
+              gap: "14px",
+            }}
+          >
+            {Object.keys(item).map((field) => (
+              <div
+                key={field}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                }}
+              >
+                <label
+                  style={{
+                    fontWeight: "bold",
+                    marginBottom: 6,
+                    fontSize: 13,
+                  }}
+                >
+                  {formatItemLabel(field)}
+                </label>
+
+                <input
+                  type="text"
+                  name={field}
+                  value={item[field] ?? ""}
+                  onChange={(e) =>
+                    handleItemChange(index, e)
+                  }
+                  style={{
+                    padding: "8px 10px",
+                    border: "1px solid #ccc",
+                    borderRadius: 4,
+                  }}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       ))}
-    </div>
-  </div>
-))}
+            {/* =======================================================
+          ACTION BUTTONS
+      ======================================================== */}
 
-      {/* Submit Button */}
-      <div style={{ marginTop: "20px" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "15px",
+          marginTop: "30px",
+          flexWrap: "wrap",
+        }}
+      >
         <button
           type="submit"
           disabled={loading}
           style={{
-            padding: "10px 20px",
-            backgroundColor: "#1890ff",
+            padding: "12px 24px",
+            backgroundColor: "#1677ff",
             color: "#fff",
             border: "none",
-            borderRadius: "4px",
+            borderRadius: "6px",
             cursor: loading ? "not-allowed" : "pointer",
+            fontSize: "15px",
+            fontWeight: "bold",
           }}
         >
-          {loading ? "Generating..." : "Generate E-Way Bill"}
+          {loading
+            ? "Generating E-Way Bill..."
+            : "Generate E-Way Bill"}
         </button>
+
+        {apiResponse?.status === "SUCCESS" &&
+          apiResponse?.response?.ewbNo && (
+            <button
+              type="button"
+              onClick={downloadPDF}
+              style={{
+                padding: "12px 24px",
+                backgroundColor: "#28a745",
+                color: "#fff",
+                border: "none",
+                borderRadius: "6px",
+                cursor: "pointer",
+                fontSize: "15px",
+                fontWeight: "bold",
+              }}
+            >
+              Download E-Way Bill PDF
+            </button>
+          )}
       </div>
-      {/* Download PDF Button - Show only after successful generation */}
-{apiResponse?.status === "SUCCESS" &&
-  apiResponse?.response?.ewbNo && (
-    <div style={{ marginTop: "15px" }}>
-      <button
-        type="button"
-        onClick={downloadPDF}
-        style={{
-          padding: "10px 20px",
-          backgroundColor: "#28a745",
-          color: "#fff",
-          border: "none",
-          borderRadius: "4px",
-          cursor: "pointer",
-        }}
-      >
-        Download E-Way Bill PDF
-      </button>
-    </div>
-)}
+
+      {/* =======================================================
+          API RESPONSE
+      ======================================================== */}
+
+      {apiResponse && (
+        <div
+          style={{
+            marginTop: "30px",
+            padding: "20px",
+            borderRadius: "8px",
+            background:
+              apiResponse.status === "SUCCESS"
+                ? "#f6ffed"
+                : "#fff2f0",
+            border:
+              apiResponse.status === "SUCCESS"
+                ? "1px solid #b7eb8f"
+                : "1px solid #ffccc7",
+          }}
+        >
+          <h3
+            style={{
+              marginTop: 0,
+              color:
+                apiResponse.status === "SUCCESS"
+                  ? "#389e0d"
+                  : "#cf1322",
+            }}
+          >
+            {apiResponse.status}
+          </h3>
+
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              margin: 0,
+            }}
+          >
+            {JSON.stringify(apiResponse, null, 2)}
+          </pre>
+        </div>
+      )}
     </form>
-  </>
-);
+)
 };
 
 export default EwbGenerateAndPrint;
