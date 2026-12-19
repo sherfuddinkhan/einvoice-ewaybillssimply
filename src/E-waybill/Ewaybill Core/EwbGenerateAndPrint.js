@@ -1,382 +1,1536 @@
-import React, { useState } from "react";
-import axios from "axios";
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { useLocation } from "react-router-dom";
+import { useAuth } from "../../components/AuthContext";
+// LocalStorage Keys
+const EWAY_KEY = "iris_eway_session";
+const LOGIN_RESPONSE_KEY = 'iris_login_data';
+const LATEST_EWB_KEY = 'latestEwbData';
+const EWB_HISTORY_KEY = 'ewbHistory';
+const STORAGE_KEY2 = "iris_einvoice_irn_ewabill";
 
-/* ---------------------------
-   LocalStorage keys
---------------------------- */
-const STORAGE_KEY00 = "iris_ewaybill_shared_config";
-const LATEST_EWB_KEY = "latestEwbData";
-const EWB_HISTORY_KEY = "ewbHistory";
 
-/* ---------------------------
-   Utils
---------------------------- */
-const safeParse = (v, fallback = {}) => {
-  try {
-    return JSON.parse(v ?? "null") ?? fallback;
-  } catch {
-    return fallback;
-  }
-};
+const EwbGenerateAndPrint = () => {
+    const { token, companyId } = useAuth();
+    console.log("token",token)
+    console.log("companyId",companyId )
+    // Get values directly from localStorage
+    const [selectedEnv, setSelectedEnv] = useState(
+      localStorage.getItem("connectionType") || "DEFAULT"
+    );
+  const location = useLocation();
+     const invoiceData = location.state?.invoiceData || {};
+    const receivedData = location.state || {};
+  const dynamicId = receivedData.id || location.state?.pid;
+ console.log("invoicedata",invoiceData)
+  // 1. Initial State Hooks
+  const [authCredentials, setAuthCredentials] = useState({ token: "YOUR_AUTH_TOKEN", companyId: "YOUR_COMPANY_ID" });
 
-const getLS = (k, fb = {}) => safeParse(localStorage.getItem(k), fb);
-const setLS = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-
-/* ---------------------------
-   Default payload (UNCHANGED)
---------------------------- */
-const DEFAULT_FORM = {
+  const [formData, setFormData] = useState({
+  // ============================================
+  // DOCUMENT
+  // ============================================
   supplyType: "O",
   subSupplyType: "1",
   docType: "INV",
-  docNo: "Topaz340290",
   invType: "B2B",
-  docDate: new Date().toLocaleDateString("en-GB").split("/").join("/"),
-  transactionType: 1,
 
-  fromGstin: "05AAAAU1183B5ZW",
-  fromTrdName: "ABC",
-  dispatchFromGstin: "05AAAAU1183B5ZW",
-  dispatchFromTradeName: "PQR",
-  fromAddr1: "T231",
-  fromAddr2: "IIP",
-  fromPlace: "Akodiya",
-  fromPincode: 248001,
-  fromStateCode: 5,
+  transactionType: "Regular",
 
-  toGstin: "05AAAAU1183B1Z0",
-  toTrdName: "RJ-Rawat Foods",
-  toAddr1: "S531, SSB Towers",
-  toAddr2: "MG Road",
-  toPlace: "Dehradun",
-  toPincode: 248002,
-  toStateCode: 5,
+  docNo: "",
+  docDate: "",
 
-  totInvValue: 21000,
-  totalValue: 20000,
-  cgstValue: 500,
-  sgstValue: 500,
+  // ============================================
+  // SELLER (BILL FROM)
+  // ============================================
+  fromGstin: "",
+  fromTrdName: "",
+  fromLegalName: "",
+  fromAddr1: "",
+  fromAddr2: "",
+  fromPlace: "",
+  fromPincode: "",
+  fromStateCode: "",
+  actFromStateCode: "",
+
+  // ============================================
+  // DISPATCH FROM
+  // ============================================
+  dispatchFromGstin: "",
+  dispatchFromTradeName: "",
+  dispatchFromLegalName: "",
+  dispatchFromAddr1: "",
+  dispatchFromAddr2: "",
+  dispatchFromPlace: "",
+  dispatchFromPincode: "",
+  dispatchFromStateCode: "",
+
+  // ============================================
+  // BUYER (BILL TO)
+  // ============================================
+  buyerGstin: "",
+  buyerTradeName: "",
+  buyerLegalName: "",
+  buyerAddr1: "",
+  buyerAddr2: "",
+  buyerPlace: "",
+  buyerPincode: "",
+  buyerStateCode: "",
+
+  // ============================================
+  // TO (Payload Fields)
+  // These will be populated from Buyer while
+  // generating the payload.
+  // ============================================
+  toGstin: "",
+  toTrdName: "",
+  toLegalName: "",
+  toAddr1: "",
+  toAddr2: "",
+  toPlace: "",
+  toPincode: "",
+  toStateCode: "",
+  actToStateCode: "",
+
+  // ============================================
+  // SHIP TO
+  // ============================================
+  shipToGstin: "",
+  shipToTradeName: "",
+  shipToLegalName: "",
+  shipToAddr1: "",
+  shipToAddr2: "",
+  shipToPlace: "",
+  shipToPincode: "",
+  shipToStateCode: "",
+
+  // ============================================
+  // VALUE DETAILS
+  // ============================================
+  totalValue: 0,
+  cgstValue: 0,
+  sgstValue: 0,
   igstValue: 0,
   cessValue: 0,
   cessNonAdvolValue: 0,
   otherValue: 0,
+  totInvValue: 0,
 
-  transMode: 1,
-  transDistance: 10,
-  transDocNo: "1212",
-  transDocDate: new Date().toLocaleDateString("en-GB").split("/").join("/"),
-  transporterId: "05AAAAU1183B1Z0",
-  transporterName: "ACVDF",
-  vehicleNo: "RJ14CA9999",
+  // ============================================
+  // TRANSPORT
+  // ============================================
+  transMode: "1",
+  transDistance: "",
+  transDocDate: "",
+  transDocNo: "",
+  transporterId: "",
+  transporterName: "",
+  vehicleNo: "",
   vehicleType: "R",
 
-  actFromStateCode: "5",
-  actToStateCode: "5",
+  // ============================================
+  // ITEMS
+  // ============================================
+  itemList: [],
 
-  itemList: [
-    {
-      productName: "Sugar",
-      productDesc: "Sugar",
-      hsnCode: "8517",
-      quantity: 10,
-      qtyUnit: "KGS",
-      taxableAmount: 20000,
-      sgstRate: 2.5,
-      cgstRate: 2.5,
-      igstRate: 0,
-      cessRate: 0,
-      cessNonAdvol: 0,
-      iamt: 0,
-      camt: 500,
-      samt: 500,
-      csamt: 0,
-      txp: "T"
-    }
-  ],
+  // ============================================
+  // SYSTEM
+  // ============================================
+  companyId: null,
+  userGstin: "",
+  forceDuplicateCheck: true,
+});
 
-  companyId: "",
-  userGstin: "05AAAAU1183B5ZW",
-  forceDuplicateCheck: true
-};
-
-/* ---------------------------
-   Component
---------------------------- */
-const EwbGenerateAndPrint = () => {
-  const [formData, setFormData] = useState(DEFAULT_FORM);
+  const [pdfMessage, setPdfMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
+  const [showPdf, setShowPdf] = useState(false);
   const [apiResponse, setApiResponse] = useState(null);
-  const [ewbNos, setEwbNos] = useState([]);
 
-  /* ---------------------------
-     Auth from localStorage
-  --------------------------- */
-  const getAuth = () => {
-    const cfg = getLS(STORAGE_KEY00);
-    return {
-      token: cfg?.fullResponse?.response?.token,
-      companyId: cfg?.fullResponse?.response?.companyid
-    };
+
+    // Read latest values from localStorage
+    const currentConnectionType =
+      localStorage.getItem("connectionType") || "DEFAULT";
+  const safeParse = (v, fallback = {}) => {
+    try {
+      return JSON.parse(v ?? "null") ?? fallback;
+    } catch {
+      return fallback;
+    }
   };
 
-  const auth = getAuth();
+  // 2. Inline Header Configuration Utility
+  const getRequestHeaders = (productName = "TOPAZ") => ({
+    "X-Auth-Token": authCredentials?.token || "",
+    "companyId": authCredentials?.companyId || "",
+    "product": productName,
+    "Content-Type": "application/json",
+      ConnectionType: currentConnectionType,
+  });
 
-  /* ---------------------------
-     Generate EWB
-  --------------------------- */
- const handleGenerate = async (e) => {
+  // 3. Dynamic Structural Data Binding
+  useEffect(() => {
+    const sessionData = safeParse(sessionStorage.getItem(EWAY_KEY));
+    
+    const parsedToken = sessionData?.token || sessionData?.fullResponse?.response?.token || null;
+    const parsedCompanyId = sessionData?.fullResponse?.response?.companyid || null;
+    const parsedGstin = invoiceData.gstin || sessionData?.userGstin || null;
+
+    setAuthCredentials({
+      token: parsedToken,
+      companyId: String(parsedCompanyId),
+    });
+      const sellerStateCode =
+         invoiceData.clients?.masterStateNames?.stateCode;
+
+      const buyerStateCode =
+      invoiceData.buyerClients?.masterStateNames?.stateCode;
+
+      const isInterState =
+      String(sellerStateCode) !== String(buyerStateCode);
+    // Process array elements dynamically from invoiceProductDetails
+    const mappedItems = (invoiceData.invoiceProductDetails || []).map(item => {
+      const taxableAmt = parseFloat(item.totalAmount) || 0;
+      const gstPercentage = parseFloat(item.gstPer) || 0;
+      
+      // Compute standard breakdowns dynamically if arrays yield null
+      const computedTotalTax = taxableAmt * (gstPercentage / 100);
+      const halfTaxAmount = computedTotalTax / 2;
+
+     return {
+  productName: item.description?.substring(0, 50) || "",
+  productDesc: item.description || "",
+  hsnCode: item.hsncode || "730411",
+  quantity: Number(item.quantity) || 1,
+  qtyUnit: item.uom || "NOS",
+  taxableAmount: taxableAmt,
+
+  cgstRate: isInterState ? 0 : gstPercentage / 2,
+  sgstRate: isInterState ? 0 : gstPercentage / 2,
+  igstRate: isInterState ? gstPercentage : 0,
+
+  camt: isInterState ? 0 : (Number(item.cgstAmount) || halfTaxAmount),
+  samt: isInterState ? 0 : (Number(item.sgstAmount) || halfTaxAmount),
+  iamt: isInterState
+    ? Number(item.igstAmount || computedTotalTax)
+    : 0,
+
+  cessRate: 0,
+  cessNonAdvol: 0,
+  csamt: 0,
+  txp: "T",
+};
+    });
+
+
+   const aggregatedTaxable = mappedItems.reduce(
+  (sum, item) => sum + Number(item.taxableAmount || 0),
+  0
+);
+
+const aggregatedCgst = mappedItems.reduce(
+  (sum, item) => sum + Number(item.camt || 0),
+  0
+);
+
+const aggregatedSgst = mappedItems.reduce(
+  (sum, item) => sum + Number(item.samt || 0),
+  0
+);
+
+const aggregatedIgst = mappedItems.reduce(
+  (sum, item) => sum + Number(item.iamt || 0),
+  0
+);
+
+const aggregatedInvoiceTotal =
+  aggregatedTaxable +
+  aggregatedCgst +
+  aggregatedSgst +
+  aggregatedIgst;
+
+    // Determine fallback values for template text fields safely
+    const formattedVehicleNo = invoiceData.vehicleNo === "vehicle no" ? "AP28BN4797" : (invoiceData.vehicleNo || "AP28BN4797");
+    const formattedBuyerGstin = (invoiceData.buyerClients?.gstin === "." || !invoiceData.buyerClients?.gstin) ? "36AAAAU1183B1Z0" : invoiceData.buyerClients.gstin;
+
+setFormData((prev) => ({
+  ...prev,
+
+  //=================================================
+  // DOCUMENT
+  //=================================================
+  docNo: invoiceData.invoiceNumber || "",
+  docDate: invoiceData.deliveryNoteDate || "",
+
+  //=================================================
+  // SELLER (BILL FROM)
+  //=================================================
+  fromGstin: parsedGstin,
+  fromTrdName: invoiceData.company_Name || "",
+  fromLegalName: invoiceData.company_Name || "",
+  fromAddr1: invoiceData.company_Address || "",
+  fromAddr2: invoiceData.company_City || "",
+  fromPlace: invoiceData.company_City || "",
+  fromPincode: Number(invoiceData.company_PINCode) || "",
+  fromStateCode: Number(invoiceData.clients?.masterStateNames?.stateCode) || "",
+  actFromStateCode: invoiceData.clients?.masterStateNames?.stateCode || "",
+
+  //=================================================
+  // DISPATCH FROM
+  // (Defaults to Seller. User can edit.)
+  //=================================================
+  dispatchFromGstin:
+    invoiceData.dispatchFromGstin || parsedGstin,
+
+  dispatchFromTradeName:
+    invoiceData.dispatchFromTradeName ||
+    invoiceData.company_Name ||
+    "",
+
+  dispatchFromLegalName:
+    invoiceData.dispatchFromLegalName ||
+    invoiceData.company_Name ||
+    "",
+
+  dispatchFromAddr1:
+    invoiceData.dispatchFromAddr1 ||
+    invoiceData.company_Address ||
+    "",
+
+  dispatchFromAddr2:
+    invoiceData.dispatchFromAddr2 ||
+    invoiceData.company_City ||
+    "",
+
+  dispatchFromPlace:
+    invoiceData.dispatchFromPlace ||
+    invoiceData.company_City ||
+    "",
+
+  dispatchFromPincode:
+    Number(invoiceData.dispatchFromPincode) ||
+    Number(invoiceData.company_PINCode) ||
+    "",
+
+  dispatchFromStateCode:
+    Number(invoiceData.dispatchFromStateCode) ||
+    Number(invoiceData.clients?.masterStateNames?.stateCode) ||
+    "",
+
+  //=================================================
+  // BUYER (BILL TO)
+  //=================================================
+  buyerGstin: formattedBuyerGstin,
+  buyerTradeName: invoiceData.buyerClients?.companyName || "",
+  buyerLegalName: invoiceData.buyerClients?.companyName || "",
+  buyerAddr1: invoiceData.buyerClients?.officeAddress || "",
+  buyerAddr2: invoiceData.buyerClients?.poBox || "",
+  buyerPlace:
+    invoiceData.buyerClients?.city ||
+    invoiceData.buyerClients?.stateName ||
+    "",
+  buyerPincode:
+    Number(invoiceData.buyerClients?.pinCode) || "",
+  buyerStateCode:
+    Number(invoiceData.buyerClients?.masterStateNames?.stateCode) || "",
+
+  //=================================================
+  // BILL TO (Payload Copy)
+  //=================================================
+  toGstin: formattedBuyerGstin,
+  toTrdName: invoiceData.buyerClients?.companyName || "",
+  toLegalName: invoiceData.buyerClients?.companyName || "",
+  toAddr1: invoiceData.buyerClients?.officeAddress || "",
+  toAddr2: invoiceData.buyerClients?.poBox || "",
+  toPlace:
+    invoiceData.buyerClients?.city ||
+    invoiceData.buyerClients?.stateName ||
+    "",
+  toPincode:
+    Number(invoiceData.buyerClients?.pinCode) || "",
+  toStateCode:
+    Number(invoiceData.buyerClients?.masterStateNames?.stateCode) || "",
+  actToStateCode:
+    invoiceData.buyerClients?.masterStateNames?.stateCode || "",
+
+  //=================================================
+  // SHIP TO
+  // (Defaults to Buyer. User can edit.)
+  //=================================================
+  shipToGstin:
+    invoiceData.shipToClient?.gstin ||
+    formattedBuyerGstin,
+
+  shipToTradeName:
+    invoiceData.shipToClient?.companyName ||
+    invoiceData.buyerClients?.companyName ||
+    "",
+
+  shipToLegalName:
+    invoiceData.shipToClient?.companyName ||
+    invoiceData.buyerClients?.companyName ||
+    "",
+
+  shipToAddr1:
+    invoiceData.shipToClient?.officeAddress ||
+    invoiceData.buyerClients?.officeAddress ||
+    "",
+
+  shipToAddr2:
+    invoiceData.shipToClient?.poBox ||
+    invoiceData.buyerClients?.poBox ||
+    "",
+
+  shipToPlace:
+    invoiceData.shipToClient?.city ||
+    invoiceData.shipToClient?.stateName ||
+    invoiceData.buyerClients?.city ||
+    invoiceData.buyerClients?.stateName ||
+    "",
+
+  shipToPincode:
+    Number(invoiceData.shipToClient?.pinCode) ||
+    Number(invoiceData.buyerClients?.pinCode) ||
+    "",
+
+  shipToStateCode:
+    Number(invoiceData.shipToClient?.masterStateNames?.stateCode) ||
+    Number(invoiceData.buyerClients?.masterStateNames?.stateCode) ||
+    "",
+
+  //=================================================
+  // VALUE DETAILS
+  //=================================================
+  totalValue: aggregatedTaxable,
+  cgstValue: aggregatedCgst,
+  sgstValue: aggregatedSgst,
+  igstValue: aggregatedIgst,
+  cessValue: 0,
+  cessNonAdvolValue: 0,
+  otherValue: 0,
+  totInvValue: aggregatedInvoiceTotal,
+
+  //=================================================
+  // TRANSPORT
+  //=================================================
+  transMode: "1",
+  transDistance: invoiceData.distance || "",
+  transDocDate: invoiceData.deliveryNoteDate || "",
+  transDocNo: invoiceData.transporterDocNo || "",
+  transporterId: invoiceData.transporterID || "",
+  transporterName: invoiceData.transporterName || "",
+  vehicleNo: formattedVehicleNo,
+  vehicleType: "R",
+
+  //=================================================
+  // ITEMS
+  //=================================================
+  itemList: mappedItems,
+
+  //=================================================
+  // SYSTEM
+  //=================================================
+  companyId: null,
+  userGstin: parsedGstin,
+}));
+  }, []);
+/// for  Naming convention of items//
+const formatItemLabel = (field) => {
+  switch (field) {
+    case "productName":
+      return "Product Name";
+    case "productDesc":
+      return "Product Description";
+    case "hsnCode":
+      return "HSN Code";
+    case "quantity":
+      return "Quantity";
+    case "qtyUnit":
+      return "Quantity Unit";
+    case "taxableAmount":
+      return "Taxable Amount";
+    case "sgstRate":
+      return "SGST Rate (%)";
+    case "cgstRate":
+      return "CGST Rate (%)";
+    case "igstRate":
+      return "IGST Rate (%)";
+    case "cessRate":
+      return "CESS Rate (%)";
+    case "cessNonAdvol":
+      return "CESS Non Advol";
+    case "iamt":
+      return "IGST Amount";
+    case "camt":
+      return "CGST Amount";
+    case "samt":
+      return "SGST Amount";
+    case "csamt":
+      return "CESS Amount";
+    case "txp":
+      return "Tax Type";
+    default:
+      return field;
+  }
+};
+
+  // ----------------- LOCAL STORAGE SAVE -----------------
+  const saveToLocalStorage = (fullResponse) => {
+    const resp = fullResponse.response;
+    const ewbData = {
+      generatedAt: new Date().toISOString(),
+      ewbNo: resp.ewbNo,
+      validUpto: resp.validUpto,
+      fullApiResponse: fullResponse,
+      payloadUsed: formData,
+      qrCode: resp.qrCode || null,
+      barcode: resp.barcode || null,
+    };
+
+    localStorage.setItem(LATEST_EWB_KEY, JSON.stringify(ewbData));
+
+    let history = JSON.parse(localStorage.getItem(EWB_HISTORY_KEY) || '[]');
+    history = history.filter(h => h.ewbNo !== resp.ewbNo);
+    history.unshift(ewbData);
+    if (history.length > 20) history.pop();
+    localStorage.setItem(EWB_HISTORY_KEY, JSON.stringify(history));
+  };
+
+  // ----------------- FORM HANDLERS -----------------
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+      console.log("Changing:", name, value);
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+ // ----------------- ITEM HANDLERS -----------------
+
+const handleItemChange = (index, e) => {
+  const { name, value } = e.target;
+
+  setFormData((prev) => {
+    const updatedItems = [...prev.itemList];
+
+    updatedItems[index] = {
+      ...updatedItems[index],
+      [name]: value,
+    };
+
+    return {
+      ...prev,
+      itemList: updatedItems,
+    };
+  });
+};
+
+const addItem = () => {
+  setFormData((prev) => ({
+    ...prev,
+    itemList: [
+      ...prev.itemList,
+      {
+        productName: "",
+        productDesc: "",
+        hsnCode: "",
+        quantity: 1,
+        qtyUnit: "NOS",
+        taxableAmount: 0,
+        sgstRate: 0,
+        cgstRate: 0,
+        igstRate: 0,
+        cessRate: 0,
+        cessNonAdvol: 0,
+        iamt: 0,
+        camt: 0,
+        samt: 0,
+        csamt: 0,
+        txp: "T",
+      },
+    ],
+  }));
+};
+
+const removeItem = (index) => {
+  setFormData((prev) => ({
+    ...prev,
+    itemList: prev.itemList.filter((_, i) => i !== index),
+  }));
+};
+
+
+  // ----------------- SUBMIT HANDLER -----------------
+ const handleSubmit = async (e) => {
   e.preventDefault();
   setLoading(true);
   setError("");
+  setApiResponse(null);
+
+  const headers = getRequestHeaders("TOPAZ");
 
   try {
-    if (!auth.token || !auth.companyId) {
-      throw new Error("Auth missing in localStorage");
-    }
-
     const res = await axios.post(
-      "http://localhost:3001/proxy/topaz/ewb/generate",
+      "https://einvoice.fcssoftwares.com/api/gst/ewaybill/generate",
       formData,
+      { headers }
+    );
+
+    if (res.data.status === "SUCCESS" && res.data.response) {
+      setApiResponse(res.data);
+      saveToLocalStorage(res.data);
+      // Automatically save generated IRN details to DB
+  const saved = await handleSaveToDB(res.data);
+    } else {
+      setApiResponse(res.data); // Store failure response also
+      setError(res.data.message || "E-Way Bill generation failed");
+    }
+  } catch (err) {
+    const errorData = err.response?.data || {
+      message: err.message || "Unknown error"
+    };
+
+    setApiResponse(errorData); // Save entire error response
+    setError(errorData.message);
+  } finally {
+    setLoading(false);
+  }
+};
+
+const handleSaveToDB = async (generatedResponse = apiResponse) => {
+  if (!generatedResponse) {
+    alert("No data available to save.");
+    return false;
+  }
+
+  const apiData = generatedResponse.response || generatedResponse;
+
+  // Prefer DB key from invoice if available
+  const invoiceData = JSON.parse(
+    localStorage.getItem("selectedInvoice") || "{}"
+  );
+
+  const dynamicId =
+    invoiceData?.keyID ||
+    receivedData?.id ||
+    location.state?.pid;
+
+  if (!dynamicId) {
+    alert("Invoice ID not found.");
+    return false;
+  }
+
+  const putPayload = {
+    id: Number(dynamicId),
+
+    eWayBillNumber: String(apiData.ewbNo || ""),
+
+    docNo: String(apiData.docNo || ""),
+
+    docDate: apiData.docDate || "",
+
+    ewbDate: apiData.ewbDate || "",
+
+    vehicleNo: apiData.vehicleNo || "",
+
+    ewayQrCode: apiData.qrCode || "",
+
+    barcode: apiData.barcode || ""
+  };
+
+  console.log("PUT Payload:", putPayload);
+
+  try {
+    setLoading(true);
+
+    const res = await fetch(
+      "https://einvoice.fcssoftwares.com/api/OrderList/UpdateEWBetailsToInvoice",
       {
+        method: "PUT",
         headers: {
-          "X-Auth-Token": auth.token,
-          companyId: auth.companyId,
-          product: "TOPAZ",
           "Content-Type": "application/json",
+          "ConnectionType": currentConnectionType || "Online",
+          ...(token && {
+            Authorization: `Bearer ${token}`
+          })
         },
+        body: JSON.stringify(putPayload)
       }
     );
 
-    if (res.data?.status !== "SUCCESS") {
-      throw new Error(res.data?.message || "Generation failed");
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(errorText || "Failed to update DB");
     }
 
-    // ✅ Set API response and EWB number
-    setApiResponse(res.data);
-    setEwbNos([res.data.response.ewbNo]);
+    const data = await res.json();
 
-    // ✅ Store the API response in LATEST_EWB_KEY for future auto-population
-    const latestDataToSave = {
-      ewbNo: res.data.response.ewbNo,
-      fromGstin: formData.fromGstin,
-      response: res.data.response,
-      companyId: auth.companyId,
-      token: auth.token,
-    };
-    localStorage.setItem(LATEST_EWB_KEY, JSON.stringify(latestDataToSave));
-    console.log("Response data saved:", latestDataToSave);
+    console.log("Database updated successfully:", data);
 
-    // ✅ Update EWB history (last 10 entries)
-    const hist = getLS(EWB_HISTORY_KEY, []);
-    hist.unshift({ ewbNo: res.data.response.ewbNo, time: new Date().toLocaleString() });
-    setLS(EWB_HISTORY_KEY, hist.slice(0, 10));
-  } catch (err) {
-    setError(err.message);
+    alert(
+      `✅ E-Way Bill Generated Successfully!\n\n🎉 Invoice updated in DB successfully!`
+    );
+
+    return true;
+  } catch (error) {
+    console.error("Database Save Error:", error);
+
+    alert(
+      `⚠ E-Way Bill generated successfully, but DB update failed.\n\n${error.message}`
+    );
+
+    return false;
   } finally {
     setLoading(false);
   }
 };
 
 
-  /* ---------------------------
-     PRINT PDF
-  --------------------------- */
-  const handlePrint = async () => {
+  // ----------------- DOWNLOAD PDF -----------------
+  const downloadPDF = async () => {
     try {
-      if (!ewbNos.length) throw new Error("EWB No missing");
+      const ewbNo = apiResponse?.response?.ewbNo;
+      if (!ewbNo) {
+        setPdfMessage("No invoice ID found.");
+        return;
+      }
 
-      const res = await axios.post(
-        "http://localhost:3001/proxy/topaz/ewb/printDetails",
-        { ewbNo: ewbNos },
-        {
-          headers: {
-            "X-Auth-Token": auth.token,
-            companyId: auth.companyId,
-            product: "TOPAZ",
-            Accept: "application/pdf"
-          },
-          responseType: "blob"
-        }
+      setPdfMessage("Processing PDF download...");
+      const url = "https://einvoice.fcssoftwares.com/api/gst/ewaybill/print-details";
+      const headers = getRequestHeaders("TOPAZ");
+
+      const resp = await axios.post(
+        url, 
+        { ewbNo: [ewbNo.toString()] }, 
+        { headers, responseType: "blob" } 
       );
 
-      const blob = new Blob([res.data], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
+      const blobUrl = window.URL.createObjectURL(
+        new Blob([resp.data], { type: "application/pdf" })
+      );
 
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${ewbNos[0]}_EWB.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err.message);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+     link.download = `EWayBill_${ewbNo}.pdf`;;
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      window.URL.revokeObjectURL(blobUrl);
+      setPdfMessage("PDF downloaded successfully.");
+    } catch (error) {
+      console.error("PDF Download Error:", error);
+      setPdfMessage("Failed to download PDF.");
     }
   };
+  
+const formatLabel = (text) => {
+  return text
+    .replace(/([A-Z])/g, " $1")
+    .replace(/^./, (str) => str.toUpperCase());
+};
 
-  /* ---------------------------
-     UI
-  --------------------------- */
-  /* ---------------------------
-   UI (BOXED STYLE – SAME AS PREVIOUS)
---------------------------- */
+const isRegular =
+  formData.transactionType === "Regular";
+
+const isBillToShipTo =
+  formData.transactionType === "Bill To - Ship To";
+
+const isDispatchFrom =
+  formData.transactionType === "Bill From - Dispatch From";
+
+const isBoth =
+  formData.transactionType ===
+  "Bill From - Dispatch From & Bill To - Ship To";
 return (
-  <div style={{ maxWidth: 1200, margin: "20px auto", padding: 20, fontFamily: "Arial" }}>
-    <h1 style={{ textAlign: "center", color: "#2c3e50" }}>
-      Generate & Print E-Way Bill
-    </h1>
+  
+    <form onSubmit={handleSubmit}>
 
-    {/* HEADERS BOX */}
-    <div style={{ background: "#f1f2f6", padding: 20, borderRadius: 10, marginBottom: 25 }}>
-      <h2>🔐 Request Headers</h2>
-      <pre style={{ background: "#dfe4ea", padding: 15, borderRadius: 8 }}>
-{JSON.stringify({
-  "X-Auth-Token": auth.token ? auth.token.slice(0, 15) + "..." : "MISSING",
-  companyId: auth.companyId || "MISSING",
-  product: "TOPAZ"
-}, null, 2)}
-      </pre>
-    </div>
+      {/* =======================================================
+          TRANSACTION DETAILS
+      ======================================================== */}
 
-    {/* PAYLOAD PREVIEW BOX */}
-    <div style={{ background: "#f1f2f6", padding: 20, borderRadius: 10, marginBottom: 25 }}>
-      <h2>📦 Payload Preview</h2>
-      <pre style={{ background: "#dfe4ea", padding: 15, borderRadius: 8, overflowX: "auto" }}>
-        {JSON.stringify(formData, null, 2)}
-      </pre>
-    </div>
+      <h2 style={{ color: "#1677ff", marginBottom: 20 }}>
+        Transaction Details
+      </h2>
 
-    {/* FORM */}
-    <form onSubmit={handleGenerate}>
-      <div style={{ background: "#ffffff", padding: 20, borderRadius: 10, border: "1px solid #ccc" }}>
-        <h2>✏️ Editable Payload Fields</h2>
-
-        {Object.keys(formData)
-          .filter(k => k !== "itemList" && typeof formData[k] !== "object")
-          .map(key => (
-            <div key={key} style={{ display: "flex", marginBottom: 10 }}>
-              <label style={{ width: 220, fontWeight: "bold" }}>{key}</label>
-              <input
-                name={key}
-                value={formData[key]}
-                onChange={e =>
-                  setFormData(prev => ({ ...prev, [key]: e.target.value }))
-                }
-                style={{ flex: 1, padding: 8 }}
-              />
-            </div>
-          ))}
-      </div>
-
-      {/* ITEM LIST */}
-      <h2 style={{ marginTop: 30 }}>📦 Item List</h2>
-
-      {formData.itemList.map((item, idx) => (
-        <div
-          key={idx}
-          style={{
-            border: "2px dashed #95a5a6",
-            padding: 20,
-            marginBottom: 20,
-            borderRadius: 10,
-            background: "#ecf0f1"
-          }}
-        >
-          <h3>Item #{idx + 1}</h3>
-
-          {Object.keys(item).map(attr => (
-            <div key={attr} style={{ display: "flex", marginBottom: 8 }}>
-              <label style={{ width: 200 }}>{attr}</label>
-              <input
-                value={item[attr]}
-                onChange={e => {
-                  const v = e.target.value;
-                  setFormData(prev => {
-                    const items = [...prev.itemList];
-                    items[idx] = { ...items[idx], [attr]: v };
-                    return { ...prev, itemList: items };
-                  });
-                }}
-                style={{ flex: 1, padding: 6 }}
-              />
-            </div>
-          ))}
-        </div>
-      ))}
-
-      {/* ACTION BUTTON */}
-      <button
-        type="submit"
-        disabled={loading}
-        style={{
-          width: "100%",
-          padding: 18,
-          fontSize: 18,
-          background: loading ? "#95a5a6" : "#27ae60",
-          color: "#fff",
-          border: "none",
-          borderRadius: 8,
-          marginTop: 20
-        }}
-      >
-        {loading ? "Generating..." : "Generate E-Way Bill"}
-      </button>
-    </form>
-
-    {/* PRINT BUTTON */}
-    <button
-      onClick={handlePrint}
-      disabled={!ewbNos.length}
-      style={{
-        width: "100%",
-        padding: 16,
-        fontSize: 18,
-        marginTop: 15,
-        background: "#1A73E8",
-        color: "#fff",
-        border: "none",
-        borderRadius: 8
-      }}
-    >
-      Print PDF
-    </button>
-
-    {/* SUCCESS BOX */}
-    {apiResponse && (
       <div
         style={{
-          marginTop: 40,
-          padding: 30,
-          background: "#f8f9fa",
-          border: "3px solid #27ae60",
-          borderRadius: 12
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
         }}
       >
-        <h2 style={{ color: "#27ae60", textAlign: "center" }}>
-          ✅ E-Way Bill Generated Successfully
-        </h2>
+        {/* Transaction Type */}
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 15 }}>
-          <div><b>EWB No:</b> {apiResponse.response.ewbNo}</div>
-          <div><b>Valid Upto:</b> {apiResponse.response.validUpto}</div>
-          <div><b>Invoice No:</b> {apiResponse.response.docNo}</div>
-          <div><b>Total Value:</b> ₹{apiResponse.response.totInvValue}</div>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label
+            style={{
+              fontWeight: "bold",
+              marginBottom: 6,
+            }}
+          >
+            Transaction Type
+          </label>
+
+          <select
+            name="transactionType"
+            value={formData.transactionType}
+            onChange={handleChange}
+            style={{
+              padding: "8px 12px",
+              border: "1px solid #ccc",
+              borderRadius: 4,
+            }}
+          >
+            <option value="Regular">
+              Regular
+            </option>
+
+            <option value="Bill To - Ship To">
+              Bill To - Ship To
+            </option>
+
+            <option value="Bill From - Dispatch From">
+              Bill From - Dispatch From
+            </option>
+
+            <option value="Bill From - Dispatch From & Bill To - Ship To">
+              Bill From - Dispatch From & Bill To - Ship To
+            </option>
+          </select>
         </div>
 
-        <details style={{ marginTop: 20 }}>
-          <summary style={{ cursor: "pointer", fontWeight: "bold" }}>
-            Full API Response
-          </summary>
-          <pre style={{ marginTop: 10 }}>
+        {/* Invoice Type */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Invoice Type
+          </label>
+
+          <select
+            name="invType"
+            value={formData.invType}
+            onChange={handleChange}
+            style={{
+              padding: "8px 12px",
+              border: "1px solid #ccc",
+              borderRadius: 4,
+            }}
+          >
+            <option value="B2B">B2B</option>
+            <option value="B2C">B2C</option>
+            <option value="SEZWP">SEZWP</option>
+            <option value="SEZWOP">SEZWOP</option>
+            <option value="EXPWP">EXPWP</option>
+            <option value="EXPWOP">EXPWOP</option>
+          </select>
+        </div>
+
+        {/* Supply Type */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Supply Type
+          </label>
+
+          <input
+            type="text"
+            name="supplyType"
+            value={formData.supplyType}
+            onChange={handleChange}
+          />
+        </div>
+
+        {/* Sub Supply */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Sub Supply Type
+          </label>
+
+          <input
+            type="text"
+            name="subSupplyType"
+            value={formData.subSupplyType}
+            onChange={handleChange}
+          />
+        </div>
+
+        {/* Document Type */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Document Type
+          </label>
+
+          <input
+            type="text"
+            name="docType"
+            value={formData.docType}
+            onChange={handleChange}
+          />
+        </div>
+
+        {/* Transport Mode */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Transport Mode
+          </label>
+
+          <select
+            name="transMode"
+            value={formData.transMode}
+            onChange={handleChange}
+          >
+            <option value="1">Road</option>
+            <option value="2">Rail</option>
+            <option value="3">Air</option>
+            <option value="4">Ship</option>
+          </select>
+        </div>
+
+        {/* Vehicle Type */}
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontWeight: "bold", marginBottom: 6 }}>
+            Vehicle Type
+          </label>
+
+          <select
+            name="vehicleType"
+            value={formData.vehicleType}
+            onChange={handleChange}
+          >
+            <option value="R">Regular</option>
+            <option value="O">ODC</option>
+          </select>
+        </div>
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          DOCUMENT DETAILS
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Document Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "25px",
+        }}
+      >
+        {[
+          "docNo",
+          "docDate",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type={
+                field.toLowerCase().includes("date")
+                  ? "date"
+                  : "text"
+              }
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          SELLER (BILL FROM)
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Seller (Bill From) Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "fromGstin",
+          "fromTrdName",
+          "fromLegalName",
+          "fromAddr1",
+          "fromAddr2",
+          "fromPlace",
+          "fromPincode",
+          "fromStateCode",
+          "actFromStateCode",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="text"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+            {/* =======================================================
+          DISPATCH FROM
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Dispatch From Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "dispatchFromGstin",
+          "dispatchFromTradeName",
+          "dispatchFromLegalName",
+          "dispatchFromAddr1",
+          "dispatchFromAddr2",
+          "dispatchFromPlace",
+          "dispatchFromPincode",
+          "dispatchFromStateCode",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="text"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          BUYER (BILL TO)
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Buyer (Bill To) Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "buyerGstin",
+          "buyerTradeName",
+          "buyerLegalName",
+          "buyerAddr1",
+          "buyerAddr2",
+          "buyerPlace",
+          "buyerPincode",
+          "buyerStateCode",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="text"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          SHIP TO
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Ship To Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "shipToGstin",
+          "shipToTradeName",
+          "shipToLegalName",
+          "shipToAddr1",
+          "shipToAddr2",
+          "shipToPlace",
+          "shipToPincode",
+          "shipToStateCode",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="text"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+            {/* =======================================================
+          INVOICE VALUE DETAILS
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Invoice Value Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "totalValue",
+          "cgstValue",
+          "sgstValue",
+          "igstValue",
+          "cessValue",
+          "cessNonAdvolValue",
+          "otherValue",
+          "totInvValue",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type="number"
+              step="0.01"
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          TRANSPORT DETAILS
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Transport Details
+      </h2>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))",
+          gap: "16px",
+          marginBottom: "30px",
+        }}
+      >
+        {[
+          "transDistance",
+          "transDocNo",
+          "transDocDate",
+          "transporterId",
+          "transporterName",
+          "vehicleNo",
+        ].map((field) => (
+          <div
+            key={field}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <label
+              style={{
+                fontWeight: "bold",
+                marginBottom: 6,
+              }}
+            >
+              {formatLabel(field)}
+            </label>
+
+            <input
+              type={
+                field.toLowerCase().includes("date")
+                  ? "date"
+                  : "text"
+              }
+              name={field}
+              value={formData[field] ?? ""}
+              onChange={handleChange}
+              style={{
+                padding: "8px 12px",
+                border: "1px solid #ccc",
+                borderRadius: 4,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      <hr />
+
+      {/* =======================================================
+          ITEM DETAILS
+      ======================================================== */}
+
+      <h2
+        style={{
+          color: "#1677ff",
+          marginTop: 25,
+          marginBottom: 20,
+        }}
+      >
+        Item Details
+      </h2>
+
+      {formData.itemList?.map((item, index) => (
+        <div
+          key={index}
+          style={{
+            border: "1px solid #ddd",
+            borderRadius: 8,
+            padding: 20,
+            marginBottom: 25,
+            background: "#fafafa",
+          }}
+        >
+          <h3
+            style={{
+              marginTop: 0,
+              marginBottom: 20,
+              color: "#444",
+            }}
+          >
+            Item {index + 1}
+          </h3>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fill,minmax(220px,1fr))",
+              gap: "14px",
+            }}
+          >
+            {Object.keys(item).map((field) => (
+              <div
+                key={field}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                }}
+              >
+                <label
+                  style={{
+                    fontWeight: "bold",
+                    marginBottom: 6,
+                    fontSize: 13,
+                  }}
+                >
+                  {formatItemLabel(field)}
+                </label>
+
+                <input
+                  type="text"
+                  name={field}
+                  value={item[field] ?? ""}
+                  onChange={(e) =>
+                    handleItemChange(index, e)
+                  }
+                  style={{
+                    padding: "8px 10px",
+                    border: "1px solid #ccc",
+                    borderRadius: 4,
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+            {/* =======================================================
+          ACTION BUTTONS
+      ======================================================== */}
+
+      <div
+        style={{
+          display: "flex",
+          gap: "15px",
+          marginTop: "30px",
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          type="submit"
+          disabled={loading}
+          style={{
+            padding: "12px 24px",
+            backgroundColor: "#1677ff",
+            color: "#fff",
+            border: "none",
+            borderRadius: "6px",
+            cursor: loading ? "not-allowed" : "pointer",
+            fontSize: "15px",
+            fontWeight: "bold",
+          }}
+        >
+          {loading
+            ? "Generating E-Way Bill..."
+            : "Generate E-Way Bill"}
+        </button>
+
+        {apiResponse?.status === "SUCCESS" &&
+          apiResponse?.response?.ewbNo && (
+            <button
+              type="button"
+              onClick={downloadPDF}
+              style={{
+                padding: "12px 24px",
+                backgroundColor: "#28a745",
+                color: "#fff",
+                border: "none",
+                borderRadius: "6px",
+                cursor: "pointer",
+                fontSize: "15px",
+                fontWeight: "bold",
+              }}
+            >
+              Download E-Way Bill PDF
+            </button>
+          )}
+      </div>
+
+      {/* =======================================================
+          API RESPONSE
+      ======================================================== */}
+
+      {apiResponse && (
+        <div
+          style={{
+            marginTop: "30px",
+            padding: "20px",
+            borderRadius: "8px",
+            background:
+              apiResponse.status === "SUCCESS"
+                ? "#f6ffed"
+                : "#fff2f0",
+            border:
+              apiResponse.status === "SUCCESS"
+                ? "1px solid #b7eb8f"
+                : "1px solid #ffccc7",
+          }}
+        >
+          <h3
+            style={{
+              marginTop: 0,
+              color:
+                apiResponse.status === "SUCCESS"
+                  ? "#389e0d"
+                  : "#cf1322",
+            }}
+          >
+            {apiResponse.status}
+          </h3>
+
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              margin: 0,
+            }}
+          >
             {JSON.stringify(apiResponse, null, 2)}
           </pre>
-        </details>
-      </div>
-    )}
-
-    {error && <p style={{ color: "red", marginTop: 20 }}>❌ {error}</p>}
-  </div>
-);
-
+        </div>
+      )}
+    </form>
+)
 };
 
 export default EwbGenerateAndPrint;

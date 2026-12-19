@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
-
+import { useAuth } from "../../components/AuthContext";
 /* ----------------------------
     LocalStorage Keys
 ---------------------------- */
 const STORAGE_KEY = "iris_einvoice_response";
 const STORAGE_KEY1 = "iris_einvoice_shared_config";
+const STORAGE_KEY2 = "iris_einvoice_irn_ewabill";
 const EINV_DOC_KEY = "iris_einv_doc_map";
+  const savedConfig1 = JSON.parse(localStorage.getItem(STORAGE_KEY1) || '{}');
+  const savedConfig = JSON.parse(localStorage.getItem(STORAGE_KEY2) || '{}');
 
 // Helper to convert DD/MM/YYYY to YYYY-MM-DD (ISO format for input[type="date"])
 const convertDMYToYMD = (dateStr) => {
@@ -44,6 +47,9 @@ const updateLocalStorageDocMap = (docNo, ackDt) => {
 
 
 const ListEInvoices = () => {
+      const { token, companyId } = useAuth();
+      const currentConnectionType =
+        localStorage.getItem("connectionType") || "DEFAULT";
     const [docMap, setDocMap] = useState([]);
 
     const [headers, setHeaders] = useState({
@@ -52,6 +58,7 @@ const ListEInvoices = () => {
         "X-Auth-Token": "",
         product: "ONYX",
         "Content-Type": "application/json",
+        ConnectionType: currentConnectionType,
     });
 
     const [payload, setPayload] = useState({
@@ -116,35 +123,44 @@ const ListEInvoices = () => {
     /* -------------------------
         Auto-load headers, payload, and Doc Map
     ------------------------- */
-    useEffect(() => {
-        const savedConfig = JSON.parse(localStorage.getItem(STORAGE_KEY1) || "{}");
-        const savedResponse = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        
-        if (!localStorage.getItem(EINV_DOC_KEY)) {
-            updateLocalStorageDocMap("1s4345", "2025-12-20 20:57:36");
-            updateLocalStorageDocMap("987654", "2024-12-20 10:00:00");
-            updateLocalStorageDocMap("111111", "2025-11-15 05:00:00");
-        }
 
-        try {
-            const loadedDocMap = JSON.parse(localStorage.getItem(EINV_DOC_KEY) || "[]");
-            setDocMap(loadedDocMap);
-            console.log(`Loaded ${loadedDocMap.length} documents from ${EINV_DOC_KEY}.`);
-        } catch (e) {
-            console.error("Error loading document map:", e);
-        }
 
-        setHeaders((prev) => ({
-            ...prev,
-            companyId: savedConfig.companyId || "24",
-            "X-Auth-Token": savedResponse.token || "",
-        }));
 
-        setPayload((prev) => ({
-            ...prev,
-            companyUniqueCode: savedConfig.companyUniqueCode || "01AAACI9260R002",
-        }));
-    }, []);
+
+useEffect(() => {
+  // Initialize sample document map if it doesn't exist
+  if (!localStorage.getItem(EINV_DOC_KEY)) {
+    updateLocalStorageDocMap("1s4345", "2025-12-20 20:57:36");
+    updateLocalStorageDocMap("987654", "2024-12-20 10:00:00");
+    updateLocalStorageDocMap("111111", "2025-11-15 05:00:00");
+  }
+
+  // Load document map
+  try {
+    const loadedDocMap = JSON.parse(
+      localStorage.getItem(EINV_DOC_KEY) || "[]"
+    );
+
+    setDocMap(loadedDocMap);
+
+    console.log(
+      `Loaded ${loadedDocMap.length} documents from ${EINV_DOC_KEY}.`
+    );
+  } catch (e) {
+    console.error("Error loading document map:", e);
+  }
+
+   const initialGstin = savedConfig1?.companyUniqueCode
+    || savedConfig?.companyUniqueCode
+    || savedConfig?.userGstin
+    || "";
+console.log("initialGstin",initialGstin)
+  // Set company GSTIN from Auth
+  setPayload((prev) => ({
+    ...prev,
+    companyUniqueCode: initialGstin || "",
+  }));
+}, []);
 
     /* -------------------------
         Helpers (Update payload and constraints)
@@ -188,36 +204,67 @@ const ListEInvoices = () => {
     /* -------------------------
         API Call (Converts YYYY-MM-DD state to DD/MM/YYYY for API)
     ------------------------- */
-    const fetchInvoices = async () => {
-        if (!payload.companyUniqueCode) { 
-            return alert("Company Unique Code is mandatory");
-        }
+   
+const fetchInvoices = async () => {
+      const userGstin = savedConfig1?.companyUniqueCode
+    || savedConfig?.companyUniqueCode
+    || savedConfig?.userGstin
+    || "";
 
-        setLoading(true);
-        setResponse(null);
+console.log("userGstin:", userGstin);
+console.log("token:", token);
+console.log("companyId:", companyId);
 
-        const finalPayload = { ...payload };
-        finalPayload.fromDt = convertYMDToDMY(payload.fromDt);
-        finalPayload.toDt = convertYMDToDMY(payload.toDt);
+  if (!userGstin) {
+    alert("Company GSTIN is mandatory");
+    return;
+  }
 
-        console.log("Sending Payload:", finalPayload); 
+  if (!token || !companyId) {
+    alert("Authentication information is missing");
+    return;
+  }
 
-        try {
-            const res = await fetch("http://localhost:3001/proxy/einvoice/view", {
-                method: "POST",
-                headers,
-                body: JSON.stringify(finalPayload),
-            });
+  setLoading(true);
+  setResponse(null);
 
-            const data = await res.json();
-            setResponse(data);
-        } catch (err) {
-            setResponse({ error: err.message });
-        } finally {
-            setLoading(false);
-        }
-    };
+  const finalPayload = {
+    ...payload,
+    companyUniqueCode: userGstin,
+    fromDt: convertYMDToDMY(payload.fromDt),
+    toDt: convertYMDToDMY(payload.toDt),
+  };
 
+  console.log("Sending Payload:", finalPayload);
+  const requestHeaders = {
+     accept: "application/json", 
+     companyId, 
+     "X-Auth-Token": token, 
+     product: "ONYX", 
+     "Content-Type": "application/json"
+     };
+
+  try {
+    const res = await fetch("https://einvoice.fcssoftwares.com/api/gst/einvoice/view", {
+      method: "POST",
+     headers: requestHeaders,
+      body: JSON.stringify(finalPayload),
+    });
+
+    const data = await res.json();
+
+    setResponse(data);
+  } catch (err) {
+    setResponse({
+      error: err.message,
+    });
+  } finally {
+    setLoading(false);
+  }
+};
+
+
+/***************************** * AUTH HEADERS DISPLAY *****************************/ const authHeaders = { accept: "application/json", companyId, "X-Auth-Token": token, product: "ONYX", "Content-Type": "application/json", };
     /* -------------------------
         UI (Unchanged)
     ------------------------- */
@@ -232,11 +279,7 @@ https://stage-api.irisgst.com/irisgst/onyx/einvoice/view
                 </pre>
 
                 <h4>Headers</h4>
-                {Object.entries(headers).map(([k, v]) => (
-                    <Row key={k} label={k}>
-                        <input value={v} onChange={(e) => updateHeader(k, e.target.value)} />
-                    </Row>
-                ))}
+              <h4>Headers (From AuthContext)</h4> {Object.entries(authHeaders).map(([k, v]) => ( <Row key={k} label={k}> <input value={v || ""} readOnly /> </Row> ))}
 
                 <h4 style={{ marginTop: 25 }}>Payload</h4>
                 

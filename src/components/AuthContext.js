@@ -1,114 +1,225 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+import { jwtDecode } from "jwt-decode";
 
 const AuthContext = createContext(null);
 
-const EWAY_KEY = "iris_ewaybill_shared_config";
-const EINVOICE_KEY = "iris_einvoice_response";
+const EWAY_KEY = "iris_eway_session";
+const EINVOICE_KEY = "iris_einvoice_session";
+
+/* ==========================
+   TOKEN VALIDATION
+========================== */
+
+const isTokenValid = (token) => {
+  try {
+    if (!token) return false;
+
+    const decoded = jwtDecode(token);
+    return decoded.exp > Date.now() / 1000;
+  } catch {
+    return false;
+  }
+};
 
 export const AuthProvider = ({ children }) => {
-  /* -------------------- AUTH STATE -------------------- */
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [product, setProduct] = useState(null);
-  const [token, setToken] = useState(null);
-  const [companyId, setCompanyId] = useState(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  /* -------------------- LAST USED DATA -------------------- */
-  const [lastUserGstin, setLastUserGstin] = useState(null);
+  const [product, setProduct] = useState(null);
+
+  const [token, setToken] = useState(null);
+
+  const [companyId, setCompanyId] = useState(null);
+
+  const [userGstin, setUserGstin] = useState(null);
+
   const [lastIrn, setLastIrn] = useState(null);
+
   const [lastDocNo, setLastDocNo] = useState(null);
+
   const [lastDocDate, setLastDocDate] = useState(null);
+
   const [lastDocType, setLastDocType] = useState(null);
 
-  /* -------------------- RESTORE SESSION -------------------- */
-  useEffect(() => {
-    const eway = localStorage.getItem(EWAY_KEY);
-    const einv = localStorage.getItem(EINVOICE_KEY);
+  /* ==========================
+     CLEAR SESSION
+  ========================== */
 
-    if (eway) {
-      const data = JSON.parse(eway);
-      setToken(data.token);
-      setCompanyId(data.companyId);
-      setLastUserGstin(data.userGstin || null);
-      setProduct("EWAY");
-      setIsLoggedIn(true);
-    } 
-    else if (einv) {
-      const data = JSON.parse(einv);
-      setToken(data.token);
-      setCompanyId(data.companyId);
-      setLastUserGstin(data.userGstin || null);
-      setLastIrn(data.irn || null);
-      setLastDocNo(data.docNo || null);
-      setLastDocDate(data.docDate || null);
-      setLastDocType(data.docType || null);
-      setProduct("EINVOICE");
-      setIsLoggedIn(true);
-    }
+  const clearSession = useCallback(() => {
+      localStorage.removeItem("selectedInvoice");
+  localStorage.removeItem("iris_einvoice_response");
+  localStorage.removeItem("iris_einvoice_irn_ewabill");
+    sessionStorage.removeItem(EWAY_KEY);
+    sessionStorage.removeItem(EINVOICE_KEY);
 
-    setIsAuthReady(true);
-  }, []);
-
-  /* -------------------- LOGIN -------------------- */
-  const login = (store, productType) => {
-    const key = productType === "EINVOICE" ? EINVOICE_KEY : EWAY_KEY;
-    localStorage.setItem(key, JSON.stringify(store));
-
-    setToken(store.token);
-    setCompanyId(store.companyId);
-    setLastUserGstin(store.userGstin || null);
-    setLastIrn(store.irn || null);
-    setLastDocNo(store.docNo || null);
-    setLastDocDate(store.docDate || null);
-    setLastDocType(store.docType || null);
-
-    setProduct(productType);
-    setIsLoggedIn(true);
-    setIsAuthReady(true);
-  };
-
-  /* -------------------- LOGOUT -------------------- */
-  const logout = () => {
-    localStorage.removeItem(EWAY_KEY);
-    localStorage.removeItem(EINVOICE_KEY);
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("companyId");
+    sessionStorage.removeItem("authToken");
+    sessionStorage.removeItem("authResponse");
+    sessionStorage.removeItem("connectionType");
+    sessionStorage.removeItem("yearName");
 
     setIsLoggedIn(false);
     setProduct(null);
     setToken(null);
     setCompanyId(null);
+    setUserGstin(null);
 
-    setLastUserGstin(null);
     setLastIrn(null);
     setLastDocNo(null);
     setLastDocDate(null);
     setLastDocType(null);
+  }, []);
+
+  /* ==========================
+     LOGOUT
+  ========================== */
+
+  const logout = useCallback(() => {
+    clearSession();
+  }, [clearSession]);
+
+  /* ==========================
+     LOGIN
+  ========================== */
+
+  const login = (loginData, productType) => {
+      console.log("loginData:", loginData);
+    const storageKey =
+      productType === "EINVOICE"
+        ? EINVOICE_KEY
+        : EWAY_KEY;
+
+    const payload = {
+      ...loginData,
+      product: productType,
+      loginTime: Date.now(),
+    };
+
+    sessionStorage.setItem(
+      storageKey,
+      JSON.stringify(payload)
+    );
+
+    sessionStorage.setItem("token", loginData.token);
+    sessionStorage.setItem("companyId", loginData.companyId);
+    sessionStorage.setItem(
+      "authResponse",
+      JSON.stringify(loginData)
+    );
+
+    setToken(loginData.token);
+    setCompanyId(loginData.companyId);
+    setUserGstin(loginData.userGstin);
+
+    setProduct(productType);
+    setIsLoggedIn(true);
+  };
+
+  /* ==========================
+     RESTORE SESSION
+  ========================== */
+
+  useEffect(() => {
+    try {
+      const eway = sessionStorage.getItem(EWAY_KEY);
+
+      const einvoice =
+        sessionStorage.getItem(EINVOICE_KEY);
+
+      let sessionData = null;
+      let sessionProduct = null;
+
+      if (eway) {
+        sessionData = JSON.parse(eway);
+        sessionProduct = "EWAY";
+      }
+
+      if (einvoice) {
+        sessionData = JSON.parse(einvoice);
+        sessionProduct = "EINVOICE";
+      }
+
+      if (
+        sessionData &&
+        isTokenValid(sessionData.token)
+      ) {
+        setToken(sessionData.token);
+
+        setCompanyId(sessionData.companyId);
+
+        setUserGstin(sessionData.userGstin);
+
+        setLastIrn(sessionData.irn || null);
+
+        setLastDocNo(sessionData.docNo || null);
+
+        setLastDocDate(sessionData.docDate || null);
+
+        setLastDocType(sessionData.docType || null);
+
+        setProduct(sessionProduct);
+
+        setIsLoggedIn(true);
+      } else {
+        clearSession();
+      }
+    } catch {
+      clearSession();
+    }
 
     setIsAuthReady(true);
-  };
+  }, [clearSession]);
+
+  /* ==========================
+     AUTO LOGOUT ON TOKEN EXPIRY
+  ========================== */
+
+  useEffect(() => {
+    if (!token) return;
+
+    try {
+      const decoded = jwtDecode(token);
+
+      const expiryTime = decoded.exp * 1000;
+
+      const remainingTime =
+        expiryTime - Date.now();
+
+      if (remainingTime <= 0) {
+        logout();
+        return;
+      }
+
+      const timer = setTimeout(() => {
+        logout();
+      }, remainingTime);
+
+      return () => clearTimeout(timer);
+    } catch {
+      logout();
+    }
+  }, [token, logout]);
 
   return (
     <AuthContext.Provider
       value={{
+        isAuthReady,
         isLoggedIn,
         product,
         token,
         companyId,
-        isAuthReady,
-
-        /* exposed last-used values */
-        lastUserGstin,
+        userGstin,
         lastIrn,
         lastDocNo,
         lastDocDate,
         lastDocType,
-
-        /* setters (optional but useful) */
-        setLastUserGstin,
-        setLastIrn,
-        setLastDocNo,
-        setLastDocDate,
-        setLastDocType,
-
         login,
         logout,
       }}
@@ -119,7 +230,13 @@ export const AuthProvider = ({ children }) => {
 };
 
 export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be inside AuthProvider");
-  return ctx;
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error(
+      "useAuth must be used inside AuthProvider"
+    );
+  }
+
+  return context;
 };

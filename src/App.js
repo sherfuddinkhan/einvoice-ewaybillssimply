@@ -1,11 +1,5 @@
 import React from "react";
-import {
-  BrowserRouter as Router,
-  Routes,
-  Route,
-  Navigate,
-  Outlet,
-} from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from "react-router-dom";
 
 import { useAuth } from "./components/AuthContext";
 import RequireAuth from "./components/RequireAuth";
@@ -13,10 +7,12 @@ import RequireAuth from "./components/RequireAuth";
 /* =======================
    LOGIN & AUTH
 ======================= */
+import LandingPage from "./loginAuthentication/LandingPages";
 import EWayBillLoginPage from "./loginAuthentication/EWayBillLoginPage";
 import EInvoiceLoginPage from "./loginAuthentication/EInvoiceLoginPage";
 import EwaybillChangePassword from "./loginAuthentication/EwaybillChangePassword";
 import EinvoiceChangePassword from "./loginAuthentication/EinvoiceChangePassword";
+import LogoutButton from "./loginAuthentication/LogoutButton";
 
 /* =======================
    COMMON
@@ -27,7 +23,15 @@ import Dashboard from "./components/Dashboard";
 /* =======================
    E-INVOICE
 ======================= */
+import EinvfeildsDisplay from "./E-invoice/EinvfeildsDisplay";
+import EinvprofomofeildsDIsplay from "./E-invoice/EinvprofomofeildsDIsplay"
+
 import GenerateAndPrintEinvoice from "./E-invoice/E-invoice&IRN/GenerateAndPrintEinvoice";
+import Generateandprintproformoinvoice from "./E-invoice/E-invoice&IRN/Generateandprintproformoinvoice";
+
+import GenerateandprintCNinvoice from "./E-invoice/E-invoice&IRN/GenerateandprintCNinvoice";
+import GenerateandprintCNproformainvoice from "./E-invoice/E-invoice&IRN/GenerateandprintCNproformainvoice";
+
 import CancelIRN from "./E-invoice/E-invoice&IRN/CancelIRN";
 import GetInvByIrn from "./E-invoice/E-invoice&IRN/GetInvByIrn";
 import GetIrnByDocDetailsForm from "./E-invoice/E-invoice&IRN/GetIrnByDocDetails";
@@ -45,7 +49,10 @@ import ListEInvoices from "./E-invoice/Viewinvoice/ListEInvoices";
 /* =======================
    E-WAY BILL
 ======================= */
+import EwayfeildsDisplay from "./E-waybill/EwayfeildsDisplay";
 import EwbGenerateAndPrint from "./E-waybill/Ewaybill Core/EwbGenerateAndPrint";
+import GenerateandprintproformoEwaybill from "./E-waybill/Ewaybill Core/GenerateandprintproformoEwaybill ";
+import EwayprofomofeildsDIsplay from "./E-waybill/EwayprofomofeildsDIsplay";
 import FetchEWBbyNumber from "./E-waybill/Ewaybill Core/FetchEWBbyNumber";
 import GetEwbDetails from "./E-waybill/Ewaybill Core/GetEwbDetails";
 
@@ -81,9 +88,32 @@ import MultiVehicleRequests from "./E-waybill/Multi-Vehicle/MultiVehicleRequests
    LAYOUT
 ======================= */
 const Layout = () => (
+  // <div style={{ display: "flex", width: "200", minHeight: "100vh" }}>
+  //   <Sidebar />
+  //   <div style={{ flex: 1, padding: 20, background: "#F5F5F7" }}>
+  //     <Outlet />
+  //   </div>
+  // </div>
   <div style={{ display: "flex", minHeight: "100vh" }}>
-    <Sidebar />
-    <div style={{ flex: 1, padding: 20, background: "#F5F5F7" }}>
+    <div
+      style={{
+        width: "260px",
+        minWidth: "260px",
+        maxWidth: "260px",
+        flexShrink: 0,
+      }}
+    >
+      <Sidebar />
+    </div>
+
+    <div
+      style={{
+        flex: 1,
+        padding: 20,
+        background: "#F5F5F7",
+        overflow: "auto",
+      }}
+    >
       <Outlet />
     </div>
   </div>
@@ -97,23 +127,42 @@ const App = () => {
 
   if (!isAuthReady) return <div>Loading authentication...</div>;
 
-  const EWAY_DEFAULT = "/ewaybill/ewb-generate-print";
-  const EINVOICE_DEFAULT = "/einvoice/generate-print";
+  const EWAY_DEFAULT = "/ewaybill/eway-display";
+  const invoiceMode =
+    sessionStorage.getItem("invoiceMode") || "NORMAL";
+
+  const EINVOICE_DEFAULT =
+    invoiceMode === "PROFORMA"
+      ? "/einvoice/einvoice-pdisplay"
+      : "/einvoice/einvoice-display";
 
   return (
     <Router>
       <Routes>
 
-        {/* ================= PUBLIC ================= */}
-        <Route path="/" element={<Layout />}>
+        {/* ================= LANDING / LOGIN ================= */}
+        <Route
+          path="/"
+          element={
+            isLoggedIn ? (
+              <Navigate to="/dashboard" replace />
+            ) : (
+              <LandingPage />
+            )
+          }
+        />
+
+        {/* ================= DASHBOARD ================= */}
+        <Route path="/dashboard" element={<Layout />}>
           <Route index element={<Dashboard />} />
         </Route>
 
+        {/* ================= SPECIFIC PRODUCT LOGINS ================= */}
         <Route
           path="/ewaybill-login"
           element={
             isLoggedIn && product === "EWAY"
-              ? <Navigate to={EWAY_DEFAULT} />
+              ? <Navigate to={EWAY_DEFAULT} replace />
               : <EWayBillLoginPage />
           }
         />
@@ -122,20 +171,19 @@ const App = () => {
           path="/einvoice-login"
           element={
             isLoggedIn && product === "EINVOICE"
-              ? <Navigate to={EINVOICE_DEFAULT} />
+              ? <Navigate to={EINVOICE_DEFAULT} replace />
               : <EInvoiceLoginPage />
           }
         />
 
         {/* ================= E-WAY BILL ================= */}
-        <Route
-          path="/ewaybill"
-          element={
-            <RequireAuth product="EWAY">
-              <Layout />
-            </RequireAuth>
-          }
-        >
+        <Route path="/ewaybill" element={<RequireAuth product="EWAY"><Layout /></RequireAuth>}>
+          {/* Base redirect to prevent blank page */}
+          <Route index element={<Navigate to="eway-display" replace />} />
+
+          <Route path="eway-display" element={<EwayfeildsDisplay />} />
+          <Route path="eway-pewdisplay" element={<EwayprofomofeildsDIsplay />} />
+          <Route path="eway-generate-print-pewdisplay" element={<GenerateandprintproformoEwaybill />} />
           <Route path="ewb-generate-print" element={<EwbGenerateAndPrint />} />
           <Route path="fetch-ewb" element={<FetchEWBbyNumber />} />
           <Route path="ewb-details" element={<GetEwbDetails />} />
@@ -170,15 +218,19 @@ const App = () => {
         </Route>
 
         {/* ================= E-INVOICE ================= */}
-        <Route
-          path="/einvoice"
-          element={
-            <RequireAuth product="EINVOICE">
-              <Layout />
-            </RequireAuth>
-          }
-        >
+        <Route path="/einvoice" element={<RequireAuth product="EINVOICE"><Layout /></RequireAuth>}>
+          {/* Base redirect to prevent blank page */}
+          <Route index element={<Navigate to="einvoice-display" replace />} />
+
+          <Route path="einvoice-display" element={<EinvfeildsDisplay />} />
+          <Route path="einvoice-pdisplay" element={<EinvprofomofeildsDIsplay />} />
+
           <Route path="generate-print" element={<GenerateAndPrintEinvoice />} />
+          <Route path="generate-printproformo" element={<Generateandprintproformoinvoice />} />
+
+          <Route path="generateCN-print" element={<GenerateandprintCNinvoice />} />
+          <Route path="generateCNP-print" element={<GenerateandprintCNproformainvoice />} />
+
           <Route path="cancel-irn" element={<CancelIRN />} />
           <Route path="get-by-irn" element={<GetInvByIrn />} />
           <Route path="get-by-doc" element={<GetIrnByDocDetailsForm />} />
@@ -196,6 +248,7 @@ const App = () => {
           <Route path="change-password" element={<EinvoiceChangePassword />} />
         </Route>
 
+        
         {/* ================= FALLBACK ================= */}
         <Route path="*" element={<h2>404 | Page Not Found</h2>} />
 

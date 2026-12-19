@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { useAuth } from "../../components/AuthContext";
 
 /* ---------------------------------
    API
 ---------------------------------- */
 const INITIATE_API =
-  "http://localhost:3001/proxy/topaz/multiVehicle/initiate";
+  "https://einvoice.fcssoftwares.com/api/gst/ewaybill/multi-vehicle-initiate";
 
 /* ---------------------------------
    LocalStorage Keys (STANDARD)
@@ -28,6 +29,7 @@ const readLS = (key, fallback = {}) => {
 };
 
 const MultiVehicleInitiate = () => {
+     const { token, companyId } = useAuth();
   /* ---------------------------------
      Load Context
   ---------------------------------- */
@@ -36,15 +38,18 @@ const MultiVehicleInitiate = () => {
   const latestCewb = readLS(LATEST_CEWB_KEY);
   const draft      = readLS(INIT_PAYLOAD_KEY);
 
-  const token =
-    shared?.fullResponse?.response?.token || "";
+  //const token =
+    //shared?.fullResponse?.response?.token || "";
 
-  const companyId =
-    shared?.fullResponse?.response?.companyid ||
-    latestEwb?.response?.companyId ||
-    latestCewb?.response?.companyId ||
-    "";
+  //const companyId =
+    //shared?.fullResponse?.response?.companyid ||
+    //latestEwb?.response?.companyId ||
+    //latestCewb?.response?.companyId ||
+    //"";
 
+      // Read latest values from localStorage
+    const currentConnectionType =
+      localStorage.getItem("connectionType") || "DEFAULT";
   /* ---------------------------------
      Headers
   ---------------------------------- */
@@ -53,6 +58,7 @@ const MultiVehicleInitiate = () => {
     companyId,
     product: "TOPAZ",
     "Content-Type": "application/json",
+      ConnectionType: currentConnectionType,
   });
 
   /* ---------------------------------

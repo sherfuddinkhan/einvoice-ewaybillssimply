@@ -1,85 +1,114 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useAuth } from "../components/AuthContext";
 import { useNavigate } from "react-router-dom";
-
-const STORAGE_KEY00 = "iris_ewaybill_shared_config";
 
 const EWayBillLoginPage = () => {
   const [email, setEmail] = useState("eway@gmail.com");
   const [password, setPassword] = useState("Abcd@12345");
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState(null);
-
-  const { login, isLoggedIn, product } = useAuth();
+  const [ewayMode, setEwayMode] = useState("NORMAL");
+  const [connectionType, setConnectionType] = useState(
+        localStorage.getItem("connectionType") || "DEFAULT"
+      );
+  
+  // ✅ No alias needed! We pull it out directly.
+  const { login } = useAuth();
   const navigate = useNavigate();
-
-  // Redirect after login
-useEffect(() => {
-  if (isLoggedIn && product === "EWAY") {
-    // Prevent redirect when already on /ewaybill-login
-    if (window.location.pathname !== "/ewaybill-login") {
-      navigate("/ewb-generate-print", { replace: true });
-    }
-  }
-}, [isLoggedIn, product, navigate]);
+  const currentConnectionType =
+        localStorage.getItem("connectionType") || "DEFAULT";
 
 
+ 
   const handleLogin = async () => {
+    console.log("===== EWAY LOGIN START =====");
     setLoading(true);
     setResponse(null);
 
     try {
-      const res = await fetch("http://localhost:3001/proxy/ewaybill/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
+      console.log("Selected Mode:", ewayMode);
+      const res = await fetch(
+        "https://einvoice.fcssoftwares.com/api/gst/auth/ewaybill-login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ConnectionType: currentConnectionType,
+          },
+          body: JSON.stringify({ email, password }),
+        }
+      );
+
+      const text = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        throw new Error("Invalid JSON received from server");
+      }
+
       setResponse(data);
 
-      if (data.status === "SUCCESS" && data.response?.token) {
-        const store = {
+      if (data?.status === "SUCCESS" && data?.response?.token) {
+        const loginData = {
           token: data.response.token,
-          companyId: data.response.companyId || "24",
+          companyId: data.response.companyid || "24",
+          userGstin: data.response.userGstin || null,
           email,
-          product: "EWAY",
           fullResponse: data,
+          ewayMode,
           lastLogin: new Date().toISOString(),
         };
 
-        // Save in localStorage
-        localStorage.setItem(STORAGE_KEY00, JSON.stringify(store));
-
-        // Update AuthProvider state
-        login(store, "EWAY");
-        // navigation is handled by useEffect
+        login(loginData, "EWAY");
+        console.log("Login Successful. Redirecting...");
+        setTimeout(() => {
+          navigate(
+            ewayMode === "PROFORMA"
+              ? "/ewaybill/eway-pewdisplay"
+              : "/ewaybill/eway-display"
+          );
+        }, 3000);
+      } else {
+        console.error("Login failed:", data?.message);
       }
-    } catch (err) {
-      setResponse({ status: "ERROR", message: err.message });
+    } catch (error) {
+      console.error("LOGIN ERROR:", error);
+      setResponse({
+        status: "ERROR",
+        message: error.message || "Something went wrong",
+      });
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
-
   return (
-    <div style={{ padding: 40, minHeight: "100vh", display: "flex", justifyContent: "center", alignItems: "center", background: "#F5F5F7" }}>
-      <div style={{ background: "#fff", padding: 30, borderRadius: 16, width: 400, boxShadow: "0 8px 30px rgba(0,0,0,0.12)" }}>
-        <h2 style={{ textAlign: "center", marginBottom: 24 }}>🚚 E-Way Bill Login</h2>
+    <div style={{ minHeight: "100vh", display: "flex", justifyContent: "center", alignItems: "center", background: "#F5F5F7", padding: "40px" }}>
+      <div style={{ width: "420px", background: "#fff", borderRadius: "16px", padding: "30px", boxShadow: "0 8px 30px rgba(0,0,0,0.12)" }}>
+        <h2 style={{ textAlign: "center", marginBottom: "25px" }}>🚚 E-Way Bill Login</h2>
 
         <label>Email</label>
-        <input type="email" value={email} onChange={e => setEmail(e.target.value)} style={{ width: "100%", padding: 12, marginBottom: 20, borderRadius: 8, border: "1px solid #707070" }} />
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: "100%", padding: "12px", marginTop: "6px", marginBottom: "16px", borderRadius: "8px", border: "1px solid #707070", boxSizing: "border-box" }} />
 
         <label>Password</label>
-        <input type="password" value={password} onChange={e => setPassword(e.target.value)} style={{ width: "100%", padding: 12, marginBottom: 20, borderRadius: 8, border: "1px solid #707070" }} />
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} style={{ width: "100%", padding: "12px", marginTop: "6px", marginBottom: "16px", borderRadius: "8px", border: "1px solid #707070", boxSizing: "border-box" }} />
 
-        <button onClick={handleLogin} disabled={loading} style={{ width: "100%", padding: 14, borderRadius: 10, background: loading ? "#BDBDBD" : "#1A73E8", color: "#fff", fontSize: 18, cursor: loading ? "not-allowed" : "pointer" }}>
-          {loading ? "Logging in..." : "Login"}
+        {/* <label>Select Mode</label>
+        <select value={ewayMode} onChange={(e) => setEwayMode(e.target.value)} style={{ width: "100%", padding: "12px", marginTop: "6px", marginBottom: "16px", borderRadius: "8px", border: "1px solid #707070" }}>
+          <option value="NORMAL">Normal E-Way Bill</option>
+          <option value="PROFORMA">Proforma E-Way Bill</option>
+        </select> */}
+
+       
+
+        <button onClick={handleLogin} disabled={loading} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: loading ? "#BDBDBD" : "#1A73E8", color: "#fff", fontSize: "16px", fontWeight: "bold", cursor: loading ? "not-allowed" : "pointer" }}>
+          {loading ? "Logging In..." : "Login"}
         </button>
 
         {response && (
-          <div style={{ marginTop: 20, padding: 16, borderRadius: 10, background: response.status === "SUCCESS" ? "#34A85322" : "#EA433522", border: `2px solid ${response.status === "SUCCESS" ? "#34A853" : "#EA4335"}` }}>
+          <div style={{ marginTop: "20px", padding: "16px", borderRadius: "10px", background: response.status === "SUCCESS" ? "#34A85322" : "#EA433522", border: `2px solid ${response.status === "SUCCESS" ? "#34A853" : "#EA4335"}` }}>
             <strong>Status: {response.status}</strong>
-            <pre style={{ background: "#263238", color: "#A8FFBF", padding: 10, borderRadius: 6, fontFamily: "monospace", marginTop: 10 }}>
+            <pre style={{ background: "#263238", color: "#A8FFBF", padding: "10px", borderRadius: "6px", marginTop: "10px", overflowX: "auto", fontSize: "12px" }}>
               {JSON.stringify(response, null, 2)}
             </pre>
           </div>

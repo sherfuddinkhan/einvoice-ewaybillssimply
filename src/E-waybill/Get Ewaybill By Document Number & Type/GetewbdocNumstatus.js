@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { useAuth } from "../../components/AuthContext";
 
 /* ---------------------------------
    API ENDPOINTS
 ---------------------------------- */
 const BULK_STATUS_API =
-  "http://localhost:3001/proxy/topaz/ewb/bulkStatus";
+  "https://einvoice.fcssoftwares.com/api/gst/ewaybill/bulk-status";
 const BULK_DOWNLOAD_API =
-  "http://localhost:3001/proxy/topaz/ewb/bulkDownload";
+  "https://einvoice.fcssoftwares.com/api/gst/ewaybill/bulk-download";
 
 /* ---------------------------------
    LocalStorage Keys (STANDARD)
@@ -16,6 +17,7 @@ const STORAGE_KEY00 = "iris_ewaybill_shared_config";
 const LATEST_EWB_KEY = "latestEwbData";
 const LATEST_CEWB_KEY = "latestCewbData";
 const BULK_STATUS_KEY = "bulkStatusLatest";
+
 
 /* ---------------------------------
    Safe LS Reader
@@ -29,6 +31,11 @@ const readLS = (key, fallback = {}) => {
 };
 
 const GetEwbDocNumStatus = () => {
+    const { token, companyId } = useAuth();
+  // Get values directly from localStorage
+  const [selectedEnv, setSelectedEnv] = useState(
+    localStorage.getItem("connectionType") || "DEFAULT"
+  );
   /* ---------------------------------
      Load Stored Context
   ---------------------------------- */
@@ -39,7 +46,7 @@ const GetEwbDocNumStatus = () => {
   console.log("latestEwb ",latestEwb )
   console.log("latestCewb ",latestCewb )
 
-  const token =
+  const token1 =
     shared?.fullResponse?.response?.token || "";
 
   const headerCompanyId =
@@ -54,14 +61,17 @@ const GetEwbDocNumStatus = () => {
     "";
 
  const gstinDefault = latestEwb?.fromGstin || shared?.fullResponse?.response?.userGstin || "";
-
+  // Read latest values from localStorage
+    const currentConnectionType =
+      localStorage.getItem("connectionType") || "DEFAULT";
   /* ---------------------------------
      State
   ---------------------------------- */
   const [headers, setHeaders] = useState({
-    companyId: headerCompanyId,
+    companyId: companyId,
     token,
     product: "TOPAZ",
+    ConnectionType: currentConnectionType,
   });
 
   const [query, setQuery] = useState({
